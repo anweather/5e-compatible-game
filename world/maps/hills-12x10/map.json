@@ -9,9 +9,18 @@
   "games": { "house": [6873, 5601], "door": "east" },
   "things": [
     { "chunk": [107, 87], "things": [
-      { "kind": "golf-driver", "cell": [25, 32], "note": "the game house's rack: golf's clubs (docs/design/game-house.md)" },
-      { "kind": "golf-wedge", "cell": [25, 33], "note": "the game house's rack" },
-      { "kind": "golf-putter", "cell": [25, 34], "note": "the game house's rack" } ] }
+      { "kind": "golf-driver", "cell": [24, 31], "note": "the game house's rack: golf's clubs, four sets, a set a row, the drivers by the rack (docs/design/game-house.md)" },
+      { "kind": "golf-wedge", "cell": [25, 31], "note": "the game house's rack: set 1" },
+      { "kind": "golf-putter", "cell": [26, 31], "note": "the game house's rack: set 1" },
+      { "kind": "golf-driver", "cell": [24, 32], "note": "the game house's rack: set 2" },
+      { "kind": "golf-wedge", "cell": [25, 32], "note": "the game house's rack: set 2" },
+      { "kind": "golf-putter", "cell": [26, 32], "note": "the game house's rack: set 2" },
+      { "kind": "golf-driver", "cell": [24, 34], "note": "the game house's rack: set 3" },
+      { "kind": "golf-wedge", "cell": [25, 34], "note": "the game house's rack: set 3" },
+      { "kind": "golf-putter", "cell": [26, 34], "note": "the game house's rack: set 3" },
+      { "kind": "golf-driver", "cell": [24, 35], "note": "the game house's rack: set 4" },
+      { "kind": "golf-wedge", "cell": [25, 35], "note": "the game house's rack: set 4" },
+      { "kind": "golf-putter", "cell": [26, 35], "note": "the game house's rack: set 4" } ] }
   ],
   "off": ["fauna"],
   "expects": { "landShare": 100, "highest": 3063, "lowest": 45 },

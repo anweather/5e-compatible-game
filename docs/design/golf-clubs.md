@@ -25,11 +25,12 @@ ours, not the SRD's. Carried, dropped and thrown as any item is (`Carryable`, `N
 what, so a shot names its club and the view sends only the club in hand.
 
 They lie on the **game house**'s rack by each map's spawn (`docs/design/game-house.md`; Andrew, 2026-11-28, which
-replaced the first plan of rows by the course's tee): the valley's `things.json`, chunk (4, 5), appended at [40..42, 14],
-six cells south of the spawn; the hills' `map.json` `"things"`; the Scale Island's are the valley's, through its bake.
-One of each; take one and put it back as any item. The valley's rows moved the nine's golden
-(`ChunkGenTests.NineGolden`, which `ScaleIslandTests.TheMiddleChunksAreTheNines` asserts too) and
-`ThingTests.TheValleysThingsLoadAndFitTheRules` (25 things to 28), in the commit that added them with their prefabs.
+replaced the first plan of rows by the course's tee): the valley's `things.json`, chunk (4, 5), six cells south of the
+spawn; the hills' `map.json` `"things"`; the Scale Island's are the valley's, through its bake. **Four sets** (Andrew,
+2026-11-28: "Let's have four of each kind of club. Four sets."), each club a single item; take one and put it back as
+any item. The valley's rows moved the nine's golden (`ChunkGenTests.NineGolden`, which
+`ScaleIslandTests.TheMiddleChunksAreTheNines` asserts too) and `ThingTests.TheValleysThingsLoadAndFitTheRules` (25
+things to 28 for one set, 37 for four), in the commits that added them; where they lie is in the game house's doc.
 
 A club's flight is golf's rules, `rules/sim.json` `golf.clubs.<item id>`, whole numbers in cells and ticks:
 
@@ -205,12 +206,21 @@ reads the buttons with its own actions. Letting go of the club gives them back.
 | Ball | RB | Q | puts your ball down a cell and a half ahead (a new card: 0 strokes), or picks it up when it lies within 3 cells and isn't moving or holed |
 | Shot | RT | left click | addresses the ball within 3 cells (yours, else the course's on its turn): aim with the camera, a line on the ground as far as the shot would go; press again and hold: the **shot meter** fills to full in 1.4 s (the metres it would go beside it); let go to hit |
 | Hole | hold LT | hold right click | a marker runs out ahead from 3 m at 35 m a second up to 150 m, its distance shown; let go to drop your hole there |
-| Back | LB | B | steps back from the ball, or stops the hole's marker |
+| Back | B (Circle) | B | steps back from the ball, or stops the hole's marker (addressing, charging or aiming a hole) |
 
-Walking more than 6 cells from an addressed ball steps back. G still throws the club (B / Circle on a pad) and E / X
-drops it. The hints (under the cast bar's place, `PadGlyphs` names the pad's buttons) and the Esc menu's Controls page
-say all this. Why this map: the triggers are the charged ones, as a cast's are, so the shot and the hole's distance
-are held on triggers; the bumpers are taps.
+Walking more than 6 cells from an addressed ball steps back. G still throws the club and E / X drops it. **B is golf's
+only while you address a ball, charge a shot or aim a hole** (Andrew, 2026-11-28: "Let's make B on the controller back
+away from the ball. That will be more intuitive"; it was LB): then `PlayerControls.BackTaken` switches off B's other
+jobs, the pad's B throwing what's in hand and B (pad and key) cancelling a cast, until B is let go after the step back,
+so the same press never also throws. Free with a club in hand, the pad's B throws it as it throws any item (hold:
+harder). LB is unbound while a club is in hand (it's among the shoulders golf takes; before clubs it was the left
+hand's throw, or the debug layout's radial), so it does nothing; giving it back would cast with a club in hand.
+`GolfBackTests` (EditMode) holds the bindings; the `clubs` probe steps back with B on a virtual pad and keeps the club,
+then, free, throws it.
+
+The hints (under the cast bar's place, `PadGlyphs` names the pad's buttons) and the Esc menu's Controls page say all
+this. Why this map: the triggers are the charged ones, as a cast's are, so the shot and the hole's distance are held on
+triggers; the bumpers are taps; B, the pad's usual back, steps back.
 
 ### What it sends
 

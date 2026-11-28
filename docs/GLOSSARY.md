@@ -823,9 +823,9 @@ that long, and doesn't march.
   list, `4,5#2`). Append to a chunk's list, never insert.
 
 **Game house**
-: A small open shed near a map's spawn with a **rack** of toys to take: golf's three clubs for now
-  (`docs/design/game-house.md`). Where it stands is the map's `games.json`; what its rack offers is the items lying
-  on the rack's cells in the map's things, one of each, taken and put back like any item. *Not* a building (no
+: A small open shed near a map's spawn with a **rack** of toys to take: four sets of golf's three clubs for now
+  (`docs/design/game-house.md`). Where it stands is the map's `map.json` `games` block; what its rack offers is the
+  items lying on the rack's cells in the map's things, each a single item, taken and put back like any item. *Not* a building (no
   cells, nothing in the core): it's drawn by the view (`GameHouse`).
 
 **Dressed thing**

@@ -2,18 +2,24 @@ using System.Collections;
 using System.Linq;
 using Chem;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 // The probe's clubs scenario (docs/design/golf-clubs.md, game-house.md), on whatever map the Editor plays (unity/Temp/map:
-// the valley, hills-12x10 or scale-12x10): the game house drawn by the spawn with golf's clubs on its rack; the wizard
-// takes the driver (the shoulders are golf's, the hints say so), puts a ball down, addresses it, fills the shot meter and
+// the valley, hills-12x10 or scale-12x10): the game house drawn by the spawn with four sets of golf's clubs on its rack;
+// the wizard takes a driver (the shoulders are golf's, the hints say so), puts a ball down, addresses it and steps back
+// with B on a virtual pad (the club stays in hand), addresses it again, fills the shot meter and
 // drives it far past the old 64-cell cap for one stroke, the drive's way picked so its line is dry, open ground the
 // whole way. Then a hole dropped a few cells on, the putter fetched from the rack and the ball putted in; then a new
-// ball nudged by Gust of Wind, which moves it without a stroke. Shots with --shots: the house, holding the driver with
+// ball nudged by Gust of Wind, which moves it without a stroke, and last the pad's B, free, throws the club. Shots with --shots: the house, holding the driver with
 // its hints, the meter mid-charge, the ball in flight, the dropped hole's beam from far off.
 public class ClubsProbe : ProbeScenario
 {
     const int FarCells = 64, LeastDrive = 90, MostDrive = 190, StopsBy = 150, PuttCells = 6, MostPutts = 6, Headings = 24;
     const float FlightSeconds = 25f, TeeOut = 6f;
+    const int Sets = 4;
+
+    Gamepad pad;
 
     GolfClubPlay play;
     ItemHolder holder;
@@ -31,6 +37,13 @@ public class ClubsProbe : ProbeScenario
         if (going) yield return Drive();
         if (going) yield return Putt();
         if (going) yield return Nudge();
+        if (going) yield return PadThrows();
+    }
+
+    protected override void OnDestroy()
+    {
+        if (pad != null) InputSystem.RemoveDevice(pad);
+        base.OnDestroy();
     }
 
     bool Stop(bool when)
@@ -57,7 +70,7 @@ public class ClubsProbe : ProbeScenario
         yield return Wait(1.5f);
         var file = GameHouse.Read(ChemGrid.Folders.World);
         var onRack = Carryable.All.Where(c => c.Prop != null && OnRack(file, c)).Select(c => c.Prop.kind).ToList();
-        Check("the_rack_has_the_clubs", new[] { ItemIds.GolfDriver, ItemIds.GolfWedge, ItemIds.GolfPutter }.All(onRack.Contains), string.Join(", ", onRack));
+        Check("the_rack_has_four_sets", new[] { ItemIds.GolfDriver, ItemIds.GolfWedge, ItemIds.GolfPutter }.All(k => onRack.Count(r => r == k) == Sets), string.Join(", ", onRack));
         var shed = grid.CellCenter(house.Cell.x, house.Cell.y);
         shed.y = grid.GroundAt(shed);
         Cut(front + (front - shed).normalized * 7f + Vector3.up * 3.5f, shed + Vector3.up * 1.2f);
@@ -70,6 +83,43 @@ public class ClubsProbe : ProbeScenario
         Check("the_shoulders_are_golfs", caster.controls != null && caster.controls.ShouldersTaken);
         Check("the_hints_say_so", play.HintLine().Contains("put your ball down"), play.HintLine());
         Stop(play.Club == null);
+    }
+
+    IEnumerator PadBack()
+    {
+        pad ??= InputSystem.AddDevice<Gamepad>("ProbePad");
+        Check("addressed_to_step_back", play.Address(), play.Now.ToString());
+        yield return null;
+        yield return null;
+        var controls = caster.controls;
+        Check("b_is_golfs_while_addressing", controls != null && controls.BackTaken && play.BackTaken);
+        Press(GamepadButton.East);
+        yield return null;
+        yield return null;
+        Check("pad_b_steps_back", play.Now == GolfClubPlay.Stance.Free, play.Now.ToString());
+        Check("b_held_stays_golfs", controls != null && controls.BackTaken);
+        Press();
+        yield return Wait(0.4f);
+        Check("pad_b_keeps_the_club", holder.Held != null && holder.Held.Prop.kind == ItemIds.GolfDriver, holder.Held != null ? holder.Held.Prop.kind : "thrown");
+        Check("b_given_back", controls != null && !controls.BackTaken);
+    }
+
+    IEnumerator PadThrows()
+    {
+        Check("free_before_the_throw", play.Now == GolfClubPlay.Stance.Free && !caster.controls.BackTaken, play.Now.ToString());
+        Press(GamepadButton.East);
+        yield return Wait(0.2f);
+        Press();
+        for (float t = 0f; t < 2f && holder.Held != null; t += Time.deltaTime) yield return null;
+        Check("pad_b_free_throws_the_club", holder.Held == null, holder.Held != null ? holder.Held.Prop.kind : "thrown");
+    }
+
+    void Press(params GamepadButton[] held)
+    {
+        if (pad == null) return;
+        var state = new GamepadState();
+        foreach (var b in held) state = state.WithButton(b);
+        InputSystem.QueueStateEvent(pad, state);
     }
 
     bool OnRack(GameHouse.File file, Carryable c)
@@ -103,6 +153,7 @@ public class ClubsProbe : ProbeScenario
         Shot("holding");
         yield return null;
 
+        yield return PadBack();
         Check("addressed", play.Address() && play.Now == GolfClubPlay.Stance.Addressing, play.Now.ToString());
         play.ShotHeld = true;
         play.StartCharge();

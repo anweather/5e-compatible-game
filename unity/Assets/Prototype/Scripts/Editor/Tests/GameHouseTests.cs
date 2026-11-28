@@ -3,12 +3,13 @@ using System.Linq;
 using Chem;
 using NUnit.Framework;
 
-// The game house's data (docs/design/game-house.md): each map whose map.json places one has golf's three clubs lying on the
+// The game house's data (docs/design/game-house.md): each map whose map.json places one has four sets of golf's three clubs lying on the
 // house's cells in its things (the valley's things.json and the hills' map.json "things"; the Scale Island's come from the valley's
 // through the bake, so its house is the valley's moved as the nine is), and the house stands near the map's spawn.
 public class GameHouseTests
 {
-    static readonly string[] Clubs = { ItemIds.GolfDriver, ItemIds.GolfWedge, ItemIds.GolfPutter };
+    static readonly string[] Set = { ItemIds.GolfDriver, ItemIds.GolfWedge, ItemIds.GolfPutter };
+    const int Sets = 4;
     const int NearSpawnCells = 12;
 
     static string Map(string id) => Path.Combine(ChemGrid.Folders.Repo, "world", "maps", id);
@@ -20,7 +21,7 @@ public class GameHouseTests
         var house = GameHouse.Read(Map(id));
         Assert.That(house, Is.Not.Null, $"{id}'s map.json has \"{GameHouse.Key}\"");
         var onRack = WorldThings.Load(Map(id)).All.Where(t => GameHouse.Covers(house, t.CellX, t.CellY)).Select(t => t.Kind).ToList();
-        Assert.That(onRack, Is.EquivalentTo(Clubs));
+        Assert.That(onRack, Is.EquivalentTo(Enumerable.Repeat(Set, Sets).SelectMany(s => s)), "four sets of golf's three clubs");
     }
 
     [TestCase("valley")]

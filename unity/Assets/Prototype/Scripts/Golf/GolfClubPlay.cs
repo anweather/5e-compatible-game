@@ -3,15 +3,18 @@ using Chem;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Golf with a club in hand (docs/design/golf-clubs.md "The buttons"): while the local wizard holds an item whose id is
-// one of golf's clubs (GolfClubs, sim.json golf.clubs), the shoulder buttons are golf's (PlayerControls.ShouldersTaken)
+// Golf with a club in hand (docs/design/golf-clubs.md "The button map"): while the local wizard holds an item whose id
+// is one of golf's clubs (GolfClubs, sim.json golf.clubs), the shoulder buttons are golf's (PlayerControls.ShouldersTaken)
 // and these do:
 //
 //   Ball      RB / Q             puts your ball down a cell ahead of you, or picks it up when it lies within reach
 //   Shot      RT / left click    addresses the ball within reach (yours, or the course's): aim with the camera, a line
 //                                showing where it goes; then held fills the shot meter, let go to hit
 //   Hole      hold LT / right    runs a marker out ahead (its distance in metres); let go to drop your hole there
-//   Back      LB / B             steps back from the ball, or stops the hole's marker
+//   Back      B (pad) / B        steps back from the ball, or stops the hole's marker
+//
+// B is golf's only while you address a ball, charge a shot or aim a hole (PlayerControls.BackTaken, held until B is let
+// go): then it doesn't throw the club or cancel a cast. Free, B throws the club as it throws any item. LB is unbound.
 //
 // What it sends are golf's mode commands (GolfCommands) on the "modes" channel: online asked of the host through
 // IPeers.RequestMode, which names the player, solo run on this world between ticks. Addressing and the meter change
@@ -26,6 +29,7 @@ public partial class GolfClubPlay : MonoBehaviour
 
     public const float MeterSeconds = 1.4f, HoleLeastMetres = 3f, HoleMostMetres = 150f, HoleMetresPerSecond = 35f;
     public const int ReachCells = 3, LeaveCells = 6;
+    public const string BackPad = "<Gamepad>/buttonEast", BackKey = "<Keyboard>/b";
 
     static GolfClubPlay instance;
 
@@ -34,7 +38,7 @@ public partial class GolfClubPlay : MonoBehaviour
     readonly Queue<ModeCommand> solo = new();
     SpellCaster caster;
     ItemHolder holder;
-    bool took;
+    bool took, backing;
     float chargeFrom;
 
     public static GolfClubPlay InPlay => instance;
@@ -74,7 +78,7 @@ public partial class GolfClubPlay : MonoBehaviour
         ball = Button("Golf: ball", "<Gamepad>/rightShoulder", "<Keyboard>/q");
         shot = Button("Golf: shot", "<Gamepad>/rightTrigger", "<Mouse>/leftButton");
         hole = Button("Golf: hole", "<Gamepad>/leftTrigger", "<Mouse>/rightButton");
-        back = Button("Golf: back", "<Gamepad>/leftShoulder", "<Keyboard>/b");
+        back = Button("Golf: back", BackPad, BackKey);
     }
 
     static InputAction Button(string name, params string[] bindings)
@@ -116,7 +120,10 @@ public partial class GolfClubPlay : MonoBehaviour
         }
         AimFlat = Flat();
         Play();
+        if (caster.controls != null) caster.controls.BackTaken = BackTaken;
     }
+
+    public bool BackTaken => Now != Stance.Free || backing;
 
     void Find()
     {
@@ -131,7 +138,10 @@ public partial class GolfClubPlay : MonoBehaviour
     {
         if (!took) return;
         took = false;
-        if (caster != null && caster.controls != null) caster.controls.ShouldersTaken = false;
+        backing = false;
+        if (caster == null || caster.controls == null) return;
+        caster.controls.ShouldersTaken = false;
+        caster.controls.BackTaken = false;
     }
 
     Vector3 Flat()
@@ -146,7 +156,12 @@ public partial class GolfClubPlay : MonoBehaviour
 
     void Play()
     {
-        if (back.WasPressedThisFrame()) Now = Stance.Free;
+        if (back.WasPressedThisFrame())
+        {
+            backing |= Now != Stance.Free;
+            Now = Stance.Free;
+        }
+        else if (backing && !back.IsPressed()) backing = false;
         if (ball.WasPressedThisFrame()) BallButton();
         switch (Now)
         {

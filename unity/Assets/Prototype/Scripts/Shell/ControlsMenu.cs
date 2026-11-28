@@ -41,7 +41,7 @@ public class ControlsMenu : MonoBehaviour
         ("Golf club in hand: put your ball down / pick it up", "Q", "{RB}"),
         ("Golf club: address the ball, then hold to swing", "Left click (hold)", "{RT} (hold)"),
         ("Golf club: drop a hole (hold to aim further)", "Hold right click", "Hold {LT}"),
-        ("Golf club: step back from the ball", "B", "{LB}"),
+        ("Golf club: step back from the ball, stop the hole", "B", "{East}"),
         ("Reset the yard (solo)", "R", "{Select}"),
         ("Menu (then ↑ ↓ or W S, Enter)", "Esc", "{Start}"),
         ("Mods", "M", "Menu → Game → Mods"),

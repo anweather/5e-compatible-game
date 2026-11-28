@@ -24,10 +24,10 @@ namespace Chem.Tests
         public void TheValleysThingsLoadAndFitTheRules()
         {
             var things = Valley;
-            Assert.That(things.Count, Is.EqualTo(28), "15 props and 13 items: the yard's, the court's ball, the castle stable's barrels and crates, and the game house's three golf clubs");
+            Assert.That(things.Count, Is.EqualTo(37), "15 props and 22 items: the yard's, the court's ball, the castle stable's barrels and crates, and the game house's four sets of golf clubs");
             Assert.That(things.Check(R), Is.Empty);
             Assert.That(things.All.Count(t => R.Entity(t.Kind) != null), Is.EqualTo(15));
-            Assert.That(things.All.Count(t => R.Item(t.Kind) != null), Is.EqualTo(13));
+            Assert.That(things.All.Count(t => R.Item(t.Kind) != null), Is.EqualTo(22));
             Assert.That(things.ChunkCoords, Is.EquivalentTo(new[] { (4, 4), (4, 5), (5, 5), (2, 5) }), "the old yard straddles two chunks; the court is east of it; the castle stable north of the castle");
 
             var crate = things.At(279 + 16, 315 + 6);
@@ -40,8 +40,9 @@ namespace Chem.Tests
         public void TheHillsThingsAreInTheirMapJson()
         {
             var hills = WorldThings.Load(Path.Combine(ChemistryTests.WorldDir(), "..", "hills-12x10"));
-            Assert.That(hills.All.Select(t => t.Kind), Is.EqualTo(new[] { "golf-driver", "golf-wedge", "golf-putter" }), "the game house's rack");
-            Assert.That(hills.All.Select(t => t.Id.ToString()), Is.EqualTo(new[] { "107,87#0", "107,87#1", "107,87#2" }));
+            var set = new[] { "golf-driver", "golf-wedge", "golf-putter" };
+            Assert.That(hills.All.Select(t => t.Kind), Is.EqualTo(set.Concat(set).Concat(set).Concat(set)), "the game house's rack: four sets");
+            Assert.That(hills.All.Select(t => t.Id.ToString()), Is.EqualTo(Enumerable.Range(0, 12).Select(i => $"107,87#{i}")));
             Assert.That(hills.Check(R), Is.Empty);
         }
 
