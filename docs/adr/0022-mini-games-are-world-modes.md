@@ -35,6 +35,13 @@
   places they had in the save and the checksums (`SaveAt`, `TextAt`), and the hooks the world asks the Hold as it runs
   (its tick, a moment, the commands, zones, stands, a run's locks and picks) are on `WorldMode`. The raiders and the
   dragon stay in Sim (`docs/design/minigames.md`, "The Hold on it").
+- **Since (slots-dragon, 2026-11-28):** modes write only in their slots: `SaveAt`/`TextAt` and their places, the
+  save head's `"defense": null` and the defense field's own checksum part are gone, and a save's part no installed mode
+  claims is dropped at the first tick (the simpler of drop or refuse: refusing would need a registry of whose keys are
+  whose; a joiner without the host's modes is still refused by the checksum). The Dragon is a mode too, in its own
+  assembly (`Chem.Play.Dragon`), on four new seams: its own save key, the late stage's steps (`LateStep`, `LateEnd`),
+  a mode's checksum part (`PartName`, `PartText`) and the audit's count (`Audited`), with `Apply(DragonCommand)`. It is
+  installed wherever a world had it; a world that doesn't install it has none.
 - **Saves may break (Andrew, 2026-11-28: "Totally ok to kill all saves. Early access and I've only been playing"):**
   keeping old saves loadable is not a constraint while the game is in early access. A change may move bytes, drop
   `SaveAt`/`TextAt` or change the save's shape; it still keeps every peer's checksums equal and the goldens explained.

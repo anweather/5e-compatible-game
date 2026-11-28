@@ -84,17 +84,17 @@ keeps what stays in the game: `Mcp/` (the Chemistry.Mcp assembly) and `Tests/`.
   `world.ApplyEffect`: what a physics prop hands the chemistry, solo at once
   and online stamped into a tick batch like a cast.
 - **The game modes are systems** (D9, `docs/design/architecture-review.md` step 9), each a class over the world's
-  data. Two the world owns and runs itself, since the chemistry reaches them: `RaiderSystem` (the raiders, their
-  elements, hurts, shoves and upkeep) and `DragonSystem` (the dragon's flight; what a pass puts back, the starting
-  state, the audit and a chunk's reset stay in `World.Dragon.cs`). Spell golf is a mini-game, `GolfMode` in its own
-  assembly (`Chem.Play.Golf`, D22, `docs/design/minigames.md`). Four are **`Chem.Play`**, their own assembly above the core (`Runtime/Play/`, its asmdef;
+  data. One the world owns and runs itself, since the chemistry reaches it: `RaiderSystem` (the raiders, their
+  elements, hurts, shoves and upkeep). Spell golf is a mini-game, `GolfMode` in its own assembly (`Chem.Play.Golf`,
+  D22, `docs/design/minigames.md`), and the Dragon is a mode in its own (`DragonMode`, `Chem.Play.Dragon`: its flight;
+  what a pass puts back, the starting state, the audit, a chunk's reset and the late stage it runs in stay in
+  `World.Dragon.cs`). Four are **`Chem.Play`**, their own assembly above the core (`Runtime/Play/`, its asmdef;
   `core/Chem.Play`), which the core doesn't reference: `DefenseSystem` (the defense field's waves, on the cost field in
   `WayField`, which the Hold's ways share), `HoldSystem` (the Hold's runs), `ProgressSystem` (the points between them)
   and `CourseSystem` (the Gauntlet's runs).
   Since modes-out (D22) their state is theirs too, as golf's is `GolfMode`'s: `PlayModes`, a `WorldMode`, owns the
-  systems (with `ProgressSystem`, each wizard's points between runs) and their state, its save, text and hash, written
-  at the places the world wrote them before (`SaveAt`, `TextAt`; the data types in `Play/HoldRun.cs`,
-  `DefenseState.cs`, `CourseRun.cs`). The world calls its modes (`World.Play.cs`, the seam) where it always ran them:
+  systems (with `ProgressSystem`, each wizard's points between runs) and their state, its save and text, in its slot
+  (the data types in `Play/HoldRun.cs`, `DefenseState.cs`, `CourseRun.cs`). The world calls its modes (`World.Play.cs`, the seam) where it always ran them:
   the tick after the raiders (the defense field, then the Hold), a combo's Moment, `world.ApplyDefense` and
   `world.ApplyCourse`, a spell zone against a cast, the stands a mode reads, and what a run holds for a wizard's hands
   (what's held back and open, points brought, the kit, an attuning barred, the upgrades picked). The rows they read
@@ -104,8 +104,9 @@ keeps what stays in the game: `Mcp/` (the Chemistry.Mcp assembly) and `Tests/`.
   them is the chemistry alone: no Hold, defense field, course or points. Outside the core, `world.Play()` is a world's
   `PlayModes` (`.Hold`, `.Defense`, `.Course`, `.Progress`), and the reads are extension methods there (`WorldPlay`:
   `Hold()`, `HoldSite()`, `HoldRunning()`, `Defense()`, `PointsOf`, `UnlocksOf`, `TowerOf`, `RunOf`, `HoldWarning()`,
-  `HoldNext`, `PathCostAt`, `CourseRespawn`...); the raiders' and the dragon's (`world.Raiders`, `world.Dragon`,
-  `world.CaughtByBreath`...) are the world's (`World.Raiders.cs`).
+  `HoldNext`, `PathCostAt`, `CourseRespawn`...); the raiders' (`world.Raiders`, `RaiderAt`...) are the world's
+  (`World.Raiders.cs`), and the dragon's are `WorldDragon` extensions (`world.Dragon()`, `DragonFlights()`,
+  `CaughtByBreath`...).
 - `Items.cs` reads `rules/items.json`, things to carry (glowing balls, a
   bullseye lantern, a spyglass, sending stones, a Dancing Lights mote): their
   light in SRD feet, their use, and when one breaks (`ItemDef.BreaksAt`).

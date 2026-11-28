@@ -419,14 +419,15 @@ touch them.
   `Runtime/Play/` named for the mode (`CourseSystem`, ...), owned by the world (`World.CourseSystem`) and run where
   the mode always ran (`docs/design/architecture-review.md` step 9). *Not* a machine, an act or a Unity system.
 
-**World mode / mode slot / mode place**
+**World mode / mode slot / mode part / late stage**
 : A **world mode** is a class deriving from the core's `WorldMode`, installed on a world (`world.Install`) and called by
-  it at fixed places in install order: the Hold's `PlayModes`, golf's `GolfMode` (D22, `docs/design/minigames.md`).
-  Its **slot** is its part of the world save, the casts checksum text and the dragon's start, written where the world
-  calls it. A **mode place** is one of the older places in the save and the casts checksum text where the Hold's,
-  its progress', the defense field's and the course's state sat when the world kept it (`SavePlace`, `TextPlace`):
-  `PlayModes` writes there so the bytes stay put; a new mode writes in its slot. *Not* a **game mode** (a snapshot of
-  mods, below).
+  it at fixed places in install order: the Hold's `PlayModes`, golf's `GolfMode`, the Dragon's `DragonMode` (D22,
+  `docs/design/minigames.md`). Its **slot** is its part of the world save, the casts checksum text and the world's
+  start, written where the world calls it; a mode writes nowhere else. Its **part** is a part of the checksum it may
+  name (`PartName`: the dragon's "dragon"), after the Sim's. The **late stage** is the tick's last stage
+  (`TickStage.Late`): what floats lands, each mode's steps run (`LateStep`, a stop after each), then the change audit
+  and its count (`Audited`). ("Mode place", the older places the Hold's state kept in the save and the text, is
+  retired: they went with slots-dragon.) *Not* a **game mode** (a snapshot of mods, below).
 
 **Mini-game**
 : A world mode that is an add-on: its own core assembly (`Chem.Play.Golf`), tests and view folder, touching nothing in
@@ -1140,14 +1141,15 @@ that long, and doesn't march.
 ## The Dragon
 
 **Dragon**
-: The world reset as an event (BACKLOG §26, `World.Dragon.cs`, `sandbox/src/dragon.ts`). Summoned by a
+: The world reset as an event (BACKLOG §26, a world mode: `Runtime/Dragon/DragonMode.cs`; what it puts back is
+  `World.Dragon.cs`'s; `sandbox/src/dragon.ts`). Summoned by a
   `DragonCommand` (the Reset, the host alone online), or by itself past the changed-cell budget, if a mod sets one. Its path
   comes from the seed and the flight's number, never from the world's random numbers. How big it's drawn is
   `dragon.scale` (against a 70 m wingspan): the view's alone, and the breath reaches no further for it.
 
 **Flight**
 : One visit of the dragon, in three phases (`DragonPhase`): the **warning**, then the **passes**, then
-  **leaving**. `World.DragonFlights` counts them.
+  **leaving**. `world.DragonFlights()` counts them.
 
 **Warning**
 : The ticks before the dive (`dragon.warningTicks`, about 30 s), for the view to darken the sky. As it
