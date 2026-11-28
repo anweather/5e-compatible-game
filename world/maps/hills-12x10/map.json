@@ -1,11 +1,18 @@
 {
-  "about": "The rolling hills (docs/design/hills.md): the Wide World's size (12 x 10 world squares, 6912 x 5760 cells, 108 x 90 chunks) and nothing but grass on gentle rolling hills, wrapping both ways (\"wrap\": \"torus\"). No plan, no pinned valley, no sea, water, villages, trees or things: generated \"hills\" is its land, octaves of value noise ([period in cells, height in land units of 0.125 m]) whose periods divide the map's size so it tiles. Too big to bake whole: \"bake\": false, played from its rows alone (GeneratedSource). Its \"roads\" (HillsRoads) are made in the generator: main roads the whole way round along the rows and columns of world squares named, lesser ones joining every other world square, and \"loops\" percent of the sides left over. Spawn is on the main road 32 cells from the east seam, 159 from the south. Its \"forest\" (HillsForest) is woods made in the generator too: tiling noise over \"wood\" is a wood, its chance of a tree per thousand cells rising from \"least\" at its edge to \"most\" in its heart, more on the foothills, thinning to none at the tree line, off roads and water. \"off\" turns off, for this map only, the view's systems a hills map has nothing for.",
+  "about": "The rolling hills (docs/design/hills.md): the Wide World's size (12 x 10 world squares, 6912 x 5760 cells, 108 x 90 chunks) and nothing but grass on gentle rolling hills, wrapping both ways (\"wrap\": \"torus\"). No plan, no pinned valley, no sea, water, villages, trees or things: generated \"hills\" is its land, octaves of value noise ([period in cells, height in land units of 0.125 m]) whose periods divide the map's size so it tiles. Too big to bake whole: \"bake\": false, played from its rows alone (GeneratedSource). Its \"roads\" (HillsRoads) are made in the generator: main roads the whole way round along the rows and columns of world squares named, lesser ones joining every other world square, and \"loops\" percent of the sides left over. Spawn is on the main road 32 cells from the east seam, 159 from the south. Its \"forest\" (HillsForest) is woods made in the generator too: tiling noise over \"wood\" is a wood, its chance of a tree per thousand cells rising from \"least\" at its edge to \"most\" in its heart, more on the foothills, thinning to none at the tree line, off roads and water. \"off\" turns off, for this map only, the view's systems a hills map has nothing for. \"games\": the game house by the spawn (docs/design/game-house.md), west of the main road and open to it; its rack's toys are \"things\", the map's only things (in things.json's form: the folder is its bake's, so map.json keeps them).",
   "id": "hills-12x10",
   "name": "The Rolling Hills",
   "size": [6912, 5760],
   "seaLevel": -4,
   "drawable": [-136, 3600],
   "spawn": [6880, 5601],
+  "games": { "house": [6873, 5601], "door": "east" },
+  "things": [
+    { "chunk": [107, 87], "things": [
+      { "kind": "golf-driver", "cell": [25, 32], "note": "the game house's rack: golf's clubs (docs/design/game-house.md)" },
+      { "kind": "golf-wedge", "cell": [25, 33], "note": "the game house's rack" },
+      { "kind": "golf-putter", "cell": [25, 34], "note": "the game house's rack" } ] }
+  ],
   "off": ["fauna"],
   "expects": { "landShare": 100, "highest": 3063, "lowest": 45 },
   "generated": {

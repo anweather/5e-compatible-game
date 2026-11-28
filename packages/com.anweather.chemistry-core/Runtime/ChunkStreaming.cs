@@ -4,10 +4,11 @@
 // walking along a chunk edge doesn't activate and deactivate it every few
 // steps. Reaches that overlap are one active region: a chunk is active once,
 // whoever's reach it is in. The distances are sim.json's streaming (reach,
-// keep). The plan is a list of switches that travel like any other command
-// (TickBatch.Chunks): solo they apply before the next tick, online the host
-// stamps them into its tick batches, so every peer switches the same chunks at
-// the same tick. C# only: the sandbox has no chunks.
+// keep). A world mode's moving body counts as a character (World.WithMovingBodies:
+// golf's ball in flight). The plan is a list of switches that travel like any
+// other command (TickBatch.Chunks): solo they apply before the next tick, online
+// the host stamps them into its tick batches, so every peer switches the same
+// chunks at the same tick. C# only: the sandbox has no chunks.
 using System;
 using System.Collections.Generic;
 
@@ -40,7 +41,7 @@ namespace Chem
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
             var s = world.Rules.Sim.Streaming;
-            return Plan(world.ChunkCoords, world.IsActive, characters, s.Reach, s.Keep, world.WrapChunks, world.WrapChunksY);
+            return Plan(world.ChunkCoords, world.IsActive, world.WithMovingBodies(characters), s.Reach, s.Keep, world.WrapChunks, world.WrapChunksY);
         }
 
         public static List<ChunkSwitch> Plan(IReadOnlyList<(int cx, int cy)> chunks, Func<int, int, bool> isActive,
@@ -136,6 +137,7 @@ namespace Chem
             if (world == null) throw new ArgumentNullException(nameof(world));
             if (isActive == null) throw new ArgumentNullException(nameof(isActive));
             var plan = new List<ChunkSwitch>();
+            characters = world.WithMovingBodies(characters);
             if (characters == null || characters.Count == 0) return plan;
             var s = world.Rules.Sim.Streaming;
             var linger = lingerScratch;

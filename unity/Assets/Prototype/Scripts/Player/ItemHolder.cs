@@ -241,7 +241,8 @@ public partial class ItemHolder : MonoBehaviour
     string Hint()
     {
         bool pad = controls.UsingGamepad;
-        string pick = pad ? PadGlyphs.Label(PadButton.West) : "E", use = pad ? PadGlyphs.Label(PadButton.North) : "F", toss = pad ? PadGlyphs.Label(PadButton.East) : "G / right-click";
+        string keyToss = controls.ShouldersTaken ? "G" : "G / right-click";
+        string pick = pad ? PadGlyphs.Label(PadButton.West) : "E", use = pad ? PadGlyphs.Label(PadButton.North) : "F", toss = pad ? PadGlyphs.Label(PadButton.East) : keyToss;
         if (Held != null)
         {
             string wind = WindUp > 0f ? $"   ·   throw {Mathf.RoundToInt(WindUp * 100f)}%" : "";

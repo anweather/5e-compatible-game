@@ -60,7 +60,7 @@ things go" table is the recipe for adding a spell, material, prop or item.
   cells, dressing, effects, peers, props, things, and the faces the layers above fill in: `Caster`, `ValleyFace`,
   `LandFaces`, `ItemFace`, `FaunaFace`, `WizardBody`) <- `Land/` (terrain, far ring, ocean, water, sky, weather) <-
   `Village/` (valley chemistry, houses, rows, trees) and `Player/` (the wizard, casting, spells, items, the HUD host;
-  it doesn't see `Village`) <- `Fauna/` <- `Modes/` (the Hold, defense, dragon, golf, courts, progress) <- `Chat/`
+  it doesn't see `Village`) <- `Fauna/` <- `Modes/` (the Hold, defense, dragon, courts, progress) <- `Chat/`
   (Claude, the rules MCP, speech) <- `Shell/` (menus, perf stages with `Perf/`, the playtest bot with `Playtest/`,
   showcases, updates). `ThirdParty/Punchy` is `Prototype.Punchy`, under all of them. A thing's network half is in its
   layer's `Online/` (`World/Online/NetProp`, `Player/Online/NetWizard` and `NetItem`, `Modes/Online/NetCourt`). A
@@ -76,7 +76,10 @@ things go" table is the recipe for adding a spell, material, prop or item.
   `PeersTests.GameAssemblies`, and the Editor tools, tests and probes that use it reference it.
   A mini-game's core half is a world mode in its own core assembly (D22, `docs/design/minigames.md`); the game
   installs it in `ChemGrid.WithModes`, the one list of the world modes the game's worlds play (a joiner's world copies
-  them), and its view half draws `world.<Game>()` from `Modes/` or its own folder, joined by a hook (`ChemGrid.GolfShow`).
+  them), and its view half draws `world.<Game>()` from its own folder, joined by a hook (`ChemGrid.GolfShow`) or a grid
+  add-on: golf's is `Golf/` (`Prototype.Golf`, above `Modes`), the game house's `Games/` (`Prototype.Games`). A mode's
+  player input goes as `ModeCommand`s through `IPeers.RequestMode` (solo, `World.ApplyMode` between ticks), and a mode
+  that needs the shoulder buttons takes them with `PlayerControls.ShouldersTaken` while it does (golf, a club in hand).
   The rest: `Net/` is `Prototype.Net` (it references the layers; no layer references it); `Editor/`,
   `Shell/Perf/Editor/` and `Punchy/Terrain/Editor/` are the Editor-only `Prototype.Game.Editor` (`Editor/AssetPacks/`
   keeps `Prototype.AssetPacks.Editor`; `Editor/Playtest/` holds `PlaytestBuild`); `Editor/Tests/` and

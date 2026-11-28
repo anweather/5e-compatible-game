@@ -3,7 +3,7 @@ using UnityEngine;
 
 // The view's one door to the other peers (docs/design/architecture-review.md step 7): whether this machine plays
 // solo, hosts or is a client, its peer name in the room, whether its own wizard is spawned there (NetWizard.Local),
-// and the intents it sends the host (asking the host for a reset goes through that wizard). Two adapters: SoloPeers,
+// and the intents it sends the host (a world mode's on the "modes" channel: RequestMode, golf's shots) (asking the host for a reset goes through that wizard). Two adapters: SoloPeers,
 // and NetChem (Prototype.Net, over NGO), which is Solo until its lockstep session is up. Find the grid's with Peers.Of(grid).
 //
 // A send is made only online (Role is Host or Client), in the same place and order the view made it before: each
@@ -37,6 +37,8 @@ public interface IPeers
     void RequestDefense(DefenseCommand command);
 
     void RequestStrikeCommand(StrikeCommand command);
+
+    void RequestMode(ModeCommand command);
 
     void StampFound(string peer, ThingId thing);
 

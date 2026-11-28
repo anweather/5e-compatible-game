@@ -108,7 +108,7 @@ public class PeersTests
 
     static readonly string[] GameAssemblies =
     {
-        "Prototype.Punchy", "Prototype.Kit", "Prototype.World", "Prototype.Land", "Prototype.Village", "Prototype.Player", "Prototype.Fauna", "Prototype.Modes", "Prototype.Chat", "Prototype.Shell",
+        "Prototype.Punchy", "Prototype.Kit", "Prototype.World", "Prototype.Land", "Prototype.Village", "Prototype.Player", "Prototype.Fauna", "Prototype.Modes", "Prototype.Golf", "Prototype.Games", "Prototype.Chat", "Prototype.Shell",
     };
 
     [Test]
@@ -161,5 +161,6 @@ public class PeersTests
         public void StampEffect(EffectCommand effect) => Assert.Fail("not sent here");
         public void RequestDefense(DefenseCommand command) => Assert.Fail("not sent here");
         public void RequestStrikeCommand(StrikeCommand command) => Assert.Fail("not sent here");
+        public void RequestMode(ModeCommand command) => Assert.Fail("not sent here");
     }
 }

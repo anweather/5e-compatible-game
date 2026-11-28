@@ -2,10 +2,12 @@
 // installed on it once (World.Install), that the world calls at fixed places, in the order the modes were installed.
 // Every member does nothing until a mode overrides it, and overriding one is how a mode hears of it: its slot (its part
 // of the save, the casts checksum text and the dragon's start, each written where the world calls it), the events
-// (a map laid, a chunk reset by the dragon, a spell on one of its bodies, its bodies' steps) and the acts of a kind the
-// world doesn't know. A joiner's world takes the same modes, in the same order, through MadeFor. The Hold's PlayModes is
-// one; golf's GolfMode is another. A mode writes only in its slot: a save's part no installed mode claims is dropped at
-// the first tick. The rest are what the world asks of the modes as it runs: their tick (the Rest stage, after the raiders), a moment, the defense and course commands, a spell zone
+// (a map laid, a chunk reset by the dragon, a spell on one of its bodies, its bodies' steps), the acts of a kind the
+// world doesn't know and its mode commands (WorldModeCommand.cs: the first mode whose Apply takes one has it). A
+// joiner's world takes the same modes, in the same order, through MadeFor. The Hold's PlayModes is one; golf's GolfMode
+// is another. A mode writes only in its slot: a save's part no installed mode claims is dropped at the first tick. The
+// rest are what the world asks of the modes as it runs: their tick (the Rest stage, after the raiders), a moment, the
+// defense and course commands, a spell zone
 // against a cast, the stands they read, and what a run holds for a wizard's hands (what's held back and open, points
 // brought, the kit, an attuning barred, the upgrades picked, a pick).
 using System;
@@ -71,6 +73,8 @@ namespace Chem
 
         public virtual int BodyEvery(Body body) => 1;
 
+        public virtual int BodySteps(Body body) => 1;
+
         public virtual bool BodyMayEnter(Body body, int x, int y) => true;
 
         public virtual void BodyLeft(Body body)
@@ -106,6 +110,8 @@ namespace Chem
         public virtual bool Apply(DefenseCommand command) => false;
 
         public virtual bool Apply(CourseCommand command) => false;
+
+        public virtual bool Apply(ModeCommand command) => false;
 
         public virtual bool Apply(DragonCommand command) => false;
 

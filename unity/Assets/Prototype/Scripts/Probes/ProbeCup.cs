@@ -3,8 +3,8 @@ using Chem;
 using UnityEngine;
 
 // The probe's cup scenario (docs/design/world-acts.md): a ball and a cup placed through the real MCP server beside the
-// wizard, as Claude would. The course's parts move to them, Fire Bolt (no force of its own) moves the ball, and when it
-// goes in the fireworks go off over the cup.
+// wizard, as Claude would. The course's parts move to them, Fire Bolt (no force of its own) nudges the ball (no
+// stroke: the clubs are the strokes), and when it goes in the fireworks go off over the cup.
 public class CupProbe : ProbeScenario
 {
     const float Settle = 1.5f;
@@ -53,7 +53,8 @@ public class CupProbe : ProbeScenario
             World.Cast(SpellIds.FireBolt, g.X, g.Y, g.X < g.HoleX ? 1 : 3);
             yield return Wait(Settle);
         }
-        Check("a_bolt_moved_it", g.Strokes > 0, $"{g.Strokes} strokes, from {from} to {g.X}");
+        Check("a_bolt_moved_it", g.Holed || g.X != from, $"from {from} to {g.X}");
+        Check("a_nudge_isnt_a_stroke", g.Strokes == 0, $"{g.Strokes} strokes");
         Check("holed", g.Holed, $"{g.Strokes} strokes, ball at {g.X}, {g.Y}");
         Check("fireworks_go_off", FindAnyObjectByType<TowerFireworks>() != null, "fireworks over the cup");
         var over = grid.CellCenter(g.HoleX, g.HoleY) + Vector3.up * 8f;

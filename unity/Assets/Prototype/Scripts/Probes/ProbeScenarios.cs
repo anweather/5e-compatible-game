@@ -86,10 +86,14 @@ public static class ProbeScenarios
             "What fog weather costs: frame times over the same view in clear weather and under the weather's fog, with the cells of gas and " +
             "of FogBank drawn. Shots clear, foggy and low in it with --shots. Checks: the fog lies, its thin veil isn't drawn cell by cell, no console errors."),
         new Entry("golf", typeof(GolfProbe), 150f,
-            "Spell golf's hole played through the caster (GolfCourse, world.Golf()): the tee, flag, hole and ball drawn, the HUD's stroke line, Gust of Wind " +
-            "to the hole; then the meadow coil beside it: its cells laid, no tree on its pond, a bolt into the pond opens the gate. Shots with --shots."),
+            "Spell golf's hole played through the caster (GolfCourse, world.Golf()): the tee, flag, hole and ball drawn, the HUD's line, Gust of Wind " +
+            "to the hole, each gust a nudge and not a stroke; then the meadow coil beside it: its cells laid, no tree on its pond, a bolt into the pond opens the gate. Shots with --shots."),
         new Entry("cup", typeof(CupProbe), 90f,
-            "A ball and a cup placed through the real MCP server (act) by the wizard: the course moves to them, Fire Bolt moves the ball, and it goes in with fireworks over the cup. Shots with --shots."),
+            "A ball and a cup placed through the real MCP server (act) by the wizard: the course moves to them, Fire Bolt nudges the ball (no stroke), and it goes in with fireworks over the cup. Shots with --shots."),
+        new Entry("clubs", typeof(ClubsProbe), 150f,
+            "Golf's clubs on the map the Editor plays (unity/Temp/map: the valley, hills-12x10 or scale-12x10; docs/design/golf-clubs.md, game-house.md): the game house by the spawn with the clubs on its rack; " +
+            "the driver taken (the shoulders golf's, the hints), a ball put down, addressed, the shot meter filled and the ball driven past 64 cells for one stroke on a way that's dry ground; " +
+            "a hole dropped a few cells on, the putter fetched and the ball putted in; a new ball nudged by Gust of Wind without a stroke. Shots with --shots: house, holding, meter, flight, hole-from-far."),
         new Entry("feel", typeof(FeelProbe), 280f,
             "What a hand on the controls should feel, on a virtual pad and keyboard: running onto ice and Frost's glaze keeps the speed and slides, snow and a bank slow " +
             "the wizard to the rules' share; F cracks then breaks a pane; F and Square knock a crate, F the ball, by CastFeel's strength, the arm reaching it, a hit-stop, one landing (a miss too, and off still), the same ticks with and without the stop; Plant Growth charged on burnt ground and Wall of " +

@@ -5,12 +5,14 @@ using UnityEngine;
 
 // The probe's golf scenario (docs/BACKLOG.md 24): the hole in the valley played
 // through the caster, the wizard behind the ball, Gust of Wind after Gust of Wind:
-// the tee, the flag and the hole drawn, the HUD's stroke line, the ball drawn where
-// the core has it, all the way into the hole. Then the coil puzzle beside it: its
+// the tee, the flag and the hole drawn, the HUD's line, the ball drawn where the
+// core has it, all the way into the hole. A spell only nudges the ball now (the clubs
+// are the strokes: the clubs probe), so the gusts count and the strokes stay at 0. Then the coil puzzle beside it: its
 // cells laid, no tree on its pond, a bolt into the pond opens the gate.
 public class GolfProbe : ProbeScenario
 {
-    const int MostStrokes = 14;
+    const int MostGusts = 14;
+    int gusts;
     const int North = 0, East = 1, South = 2, West = 3;
     GolfCourse course;
 
@@ -33,14 +35,14 @@ public class GolfProbe : ProbeScenario
         Shot("tee");
         yield return null;
         yield return null;
-        Check("hud_says_how", course.HudLine().Contains("Gust of Wind"), course.HudLine());
+        Check("hud_says_how", course.HudLine().Contains("club"), course.HudLine());
 
         Check("fairway_open", Enumerable.Range(g.TeeX, g.HoleX - g.TeeX + 1).All(x => !World.IsBlocking(World.At(x, g.Y))),
             string.Join(" ", Enumerable.Range(g.TeeX, g.HoleX - g.TeeX + 1).Where(x => World.IsBlocking(World.At(x, g.Y))).Select(x => $"{x}:{World.At(x, g.Y).T}:{World.At(x, g.Y).Height}")));
         yield return Swing(g);
-        Check("a_stroke_counts", g.Strokes == 1, $"{g.Strokes} strokes, ball at {g.X}, {g.Y}");
+        Check("a_nudge_isnt_a_stroke", g.Strokes == 0, $"{g.Strokes} strokes, ball at {g.X}, {g.Y}");
         Check("ball_rolled", g.X > g.TeeX, $"from {g.TeeX} to {g.X}");
-        Check("hud_counts", course.HudLine().Contains("1 stroke"), course.HudLine());
+        Check("hud_counts", course.HudLine().Contains("club"), course.HudLine());
         float apart = Flat(course.BallAt, grid.CellCenter(g.X, g.Y));
         Metric("ball_off_its_cell_m", apart);
         Check("ball_drawn_at_its_cell", apart < grid.cellSize, $"{apart:0.00} m off");
@@ -51,9 +53,10 @@ public class GolfProbe : ProbeScenario
         yield return null;
         yield return null;
 
-        while (!g.Holed && g.Strokes < MostStrokes) yield return Swing(g);
+        while (!g.Holed && gusts < MostGusts) yield return Swing(g);
+        Metric("gusts", gusts);
         Metric("strokes", g.Strokes);
-        Check("holed", g.Holed, $"{g.Strokes} strokes, ball at {g.X}, {g.Y}, hole {g.HoleX}, {g.HoleY}");
+        Check("holed", g.Holed, $"{gusts} gusts, {g.Strokes} strokes, ball at {g.X}, {g.Y}, hole {g.HoleX}, {g.HoleY}");
         Check("hud_says_holed", g.Holed && course.HudLine().Contains("in the hole"), course.HudLine());
         var hole = grid.CellCenter(g.HoleX, g.HoleY);
         hole.y = grid.GroundAt(hole);
@@ -75,11 +78,12 @@ public class GolfProbe : ProbeScenario
     {
         int dir = g.X < g.HoleX ? East : West;
         if (g.Y != g.HoleY) dir = g.Y < g.HoleY ? South : North;
-        int strokes = g.Strokes;
+        int x = g.X, y = g.Y;
         Behind(g, dir);
         yield return Wait(0.3f);
+        gusts++;
         caster.Cast(SpellIds.GustOfWind, g.X - World.DirX(dir), g.Y - World.DirY(dir), dir, 1);
-        for (float t = 0f; t < 2f && g.Strokes == strokes; t += Time.deltaTime) yield return null;
+        for (float t = 0f; t < 2f && !g.Moving && g.X == x && g.Y == y; t += Time.deltaTime) yield return null;
         for (float t = 0f; t < 6f && g.Moving; t += Time.deltaTime) yield return null;
         yield return Wait(0.5f);
     }

@@ -2,7 +2,9 @@
 // casts stamped for that tick, and the effects physics props had on cells
 // (Effects.cs: a barrel's blast, a lantern's spill), which the host saw and
 // stamped like casts, defense commands (the defense field's start,
-// Defense.cs), players' combo input (Combos.cs), the dragon's summons (Dragon/DragonMode.cs), room commands (World.Room.cs) and unarmed strikes (World.Strike.cs). Solo play runs one per tick; online the host
+// Defense.cs), players' combo input (Combos.cs), the dragon's summons (Dragon/DragonMode.cs), room commands
+// (World.Room.cs), unarmed strikes (World.Strike.cs) and the world modes' commands (WorldModeCommand.cs). Solo play runs
+// one per tick; online the host
 // stamps them and every machine runs the same batches in the same order
 // (NetChem), and a late joiner rebuilds them from the host's history
 // (Timeline) and replays from tick 0. Running a batch is the same code in all
@@ -75,6 +77,7 @@ namespace Chem
         public List<CourseCommand> Course { get; } = new List<CourseCommand>();
         public List<StrikeCommand> Strikes { get; } = new List<StrikeCommand>();
         public List<RoomCommand> Room { get; } = new List<RoomCommand>();
+        public List<ModeCommand> Modes { get; } = new List<ModeCommand>();
         public bool Reset { get; set; }
 
         public RuleSet RunOn(World world, RuleSet rules, out IReadOnlyList<string> errors)
@@ -113,6 +116,7 @@ namespace Chem
             foreach (var d in Dragon) world.ApplyDragon(d);
             foreach (var c in Course) world.ApplyCourse(c);
             foreach (var s in Strikes) world.ApplyStrike(s);
+            foreach (var m in Modes) world.ApplyMode(m);
             return rules;
         }
 
@@ -158,6 +162,12 @@ namespace Chem
         {
             foreach (var (tick, command) in commands)
                 if (batches.TryGetValue(tick, out var b)) b.Strikes.Add(command);
+        }
+
+        public static void AddModes(Dictionary<int, TickBatch> batches, IEnumerable<(int tick, ModeCommand command)> commands)
+        {
+            foreach (var (tick, command) in commands)
+                if (batches.TryGetValue(tick, out var b)) b.Modes.Add(command);
         }
 
         public static void AddCourse(Dictionary<int, TickBatch> batches, IEnumerable<(int tick, CourseCommand command)> steps)

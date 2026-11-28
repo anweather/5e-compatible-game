@@ -1,6 +1,6 @@
 // The late-join harness (D4, D22, docs/TESTING_LAYERS.md layer 1; #173, #164, #55, #83), for the lockstep tests and any
 // mode's own (golf's GolfJoinTests). The host runs a world tick by tick on scripted commands, stamping the stands into
-// a strike history through StandKeeper as NetChem does (stamped before the tick runs, Ran after it). A joiner arriving
+// a strike history through StandKeeper as NetChem does, and a mode's commands (ModeCommand) as they come (stamped before the tick runs, Ran after it). A joiner arriving
 // at a tick gets that history, keeps every command after it as the live batches bring them, and replays all of it on a
 // fresh world from the same build (which installs the modes the host's has). Both are compared at every tick, part by
 // part of the checksum (NetChem.Checksum), with the stands apart from the rest of the casts part: the stands may differ
@@ -24,6 +24,7 @@ namespace Chem.Tests
             public readonly List<ComboCommand> Combos = new List<ComboCommand>();
             public readonly List<StrikeCommand> Strikes = new List<StrikeCommand>();
             public readonly List<ChunkSwitch> Chunks = new List<ChunkSwitch>();
+            public readonly List<ModeCommand> Modes = new List<ModeCommand>();
             public IReadOnlyList<ActiveMod> Mods;
             public bool Dragon;
         }
@@ -91,6 +92,7 @@ namespace Chem.Tests
             batch.Combos.AddRange(stamp.Combos);
             batch.Chunks.AddRange(stamp.Chunks);
             batch.Strikes.AddRange(strikes);
+            batch.Modes.AddRange(stamp.Modes);
             if (stamp.Dragon) batch.Dragon.Add(new DragonCommand());
             return batch;
         }

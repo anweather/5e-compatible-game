@@ -4,6 +4,9 @@
 // optional link (a pair of sending stones). The view spawns them
 // (ThingSpawner); nothing is placed by hand in the scene.
 //
+// A generated map that isn't baked whole has no things.json (its folder is its bake's, and only map.json is kept): its
+// map.json's "things" are read instead, in the same form.
+//
 // Every thing has a stable id, its chunk and its place in that chunk's list
 // (ThingId). Ids are worked out from the file, never from a runtime counter,
 // so the host, every client and a late joiner name the same thing the same
@@ -99,6 +102,8 @@ namespace Chem
     {
         public const string FileName = "things.json";
 
+        public const string MapThings = "things";
+
         static readonly IReadOnlyList<ThingSpawn> NoThings = Array.Empty<ThingSpawn>();
 
         readonly List<ThingSpawn> all = new List<ThingSpawn>();
@@ -128,7 +133,13 @@ namespace Chem
         public static WorldThings Load(string worldDir)
         {
             var path = Path.Combine(worldDir, FileName);
-            return File.Exists(path) ? FromJson(File.ReadAllText(path)) : Empty;
+            if (File.Exists(path)) return FromJson(File.ReadAllText(path));
+            var map = Path.Combine(worldDir, MapFile.FileName);
+            if (!File.Exists(map)) return Empty;
+            JObject doc;
+            try { doc = JObject.Parse(File.ReadAllText(map)); }
+            catch (JsonException e) { throw new FormatException($"{MapFile.FileName}: {e.Message}", e); }
+            return doc[MapThings] is JArray chunks ? FromJson(new JObject { ["chunks"] = chunks }.ToString(Formatting.None)) : Empty;
         }
 
         public static WorldThings FromJson(string json)
