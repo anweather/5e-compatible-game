@@ -435,7 +435,8 @@ touch them.
 **Body** (in the core)
 : A thrown or rolled thing the core steps a cell at a time (`Body`, `World.Bodies.cs`): in the air over water and hills,
   rolling on the ground with the slope, turning back off rock. A mode owns it and saves it; golf's ball is one. *Not* a
-  prop (Unity physics, pushed) or a creature's body.
+  prop (Unity physics, pushed) or a creature's body. Its **heading**, when it has one, is a whole-number way (`Hx`,
+  `Hy`) it keeps to cell by cell, any angle, in place of the four ways; its **steps** are the cells it goes a tick.
 
 **Carrying**
 : What a whirlwind has taken on and sheds as it travels (`carries` in
@@ -475,9 +476,14 @@ touch them.
 
 **Command / intent**
 : A **command** is an input to the core (`CastCommand`, `EffectCommand`,
-  `ChunkSwitch`, `RuleChange`, `RoomCommand`), the only way anything changes the world.
+  `ChunkSwitch`, `RuleChange`, `RoomCommand`, `ModeCommand`), the only way anything changes the world.
   An **intent** is the network message asking the host for one
   (`CastIntent`, `EffectIntent`, `ChunkIntent`).
+
+**Mode command**
+: A command for a world mode (`ModeCommand`: the mode, a kind, the player, a word and a few whole numbers), on the
+  "modes" command channel; the world hands it to the installed mode that takes it. Golf's place, shot, hole and lift
+  are mode commands; so will a frisbee's throw and a bowl be.
 
 **Command channel**
 : One kind of command on its way over the network (`CommandChannel`, `NetChem`): the host's
@@ -691,11 +697,36 @@ that long, and doesn't march.
   Spike Growth) or a **lock** (brackets round one target).
 
 **Spell golf**
-: One hole played with spells (`Play/GolfSystem.cs`, `golf.ts`, BACKLOG §24).
-  The **ball** (core state, not a thing) starts on the **tee**; a cast
-  whose force moves it is a **stroke**; it drops in on the **hole** cell.
-  Lost in water or out of the course's bounds, it goes back on the tee for
-  a stroke's penalty. The course is `world/golf.json`; an act can place a ball and a cup elsewhere.
+: Golf in the valley (`Runtime/Golf/`, `GolfMode`, BACKLOG §24, `docs/design/golf-clubs.md`). A **ball** (core
+  state, a body, not a thing) is hit with a **club**; each **shot** is a **stroke**; it drops in on a **hole**.
+  Lost in water or out of bounds, it goes back to where it was hit from (the course's ball: its **tee**) for a
+  stroke's penalty. A spell that reaches a ball only **nudges** it. The **course** is a map's `golf.json` (a tee, a
+  hole and **the course's ball**, anyone's to play); an act can place a ball and a cup elsewhere.
+
+**Club**
+: An item that hits a golf ball (`rules/items.json` `golf-driver`, `golf-wedge`, `golf-putter`; their flight is
+  `sim.json` `golf.clubs`). A **driver** goes far and low and rolls on, a **wedge** high and short and stops soon, a
+  **putter** only rolls. Carried as any item is; the shoulder buttons do golf while one is in hand.
+
+**Shot**
+: One hit of a ball with a club: the club, the way it's aimed and its **shot power**, a whole number from 1 to
+  `golf.power` (100) that the **shot meter** fills to, like a cast's charge. Andrew's "swing"; *swing* is a gate's.
+  **Addressing** the ball (the "tee up" button) is the view's stance before a shot, not a command.
+
+**Player's ball**
+: A wizard's own golf ball, one each, placed where they like and hit only by them (`GolfBall.Owner`). *Not* the
+  course's ball, which anyone may hit, taking turns.
+
+**Nudge**
+: What a spell does to a golf ball now: it moves it as spells always did (`force`, or a landing's blast), but it's
+  not a stroke, takes no turn and changes no owner.
+
+**Dropped hole**
+: A hole a wizard with a club drops at an aimed distance (`GolfHole`), one per wizard, beside the course's own. Any
+  ball holes in any hole.
+
+**Lip-out**
+: A ball reaching a hole with more than `golf.holeSpeed` cells of roll left runs over it instead of dropping in.
 
 **Spell zone**
 : A block of cells that allows only some elements (a spell is allowed when a

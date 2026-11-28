@@ -1,0 +1,185 @@
+# Golf clubs: shots, a player's ball, dropped holes
+
+Andrew, 2026-11-28 (dictated): golf clubs you pick up, items like the others; with one in hand the shoulder buttons do
+golf: one places a ball, one addresses it, and then the button is a meter, like a cast's charge, for the shot's power.
+Another drops a hole at an aimed distance, seen from far off. His answers:
+
+- **Clubs are the strokes, and they hit far**, like a normal club. **Spells still move the ball** as much as they do
+  today, but **aren't strokes any more**: a nudge, a skilled player intervening.
+- **Three clubs: driver, wedge, putter.**
+- **Holes: both.** The course (`world/maps/valley/golf.json`) stays; anyone with a club can also drop a hole.
+- **HORSE next, not now**: one player hits, the others must land inside a radius of where that ball stopped (a letter
+  per miss). The core here is built so HORSE can sit on it (below), but HORSE isn't built.
+
+This job is the design and the core (`Chem.Play.Golf`, the rules data and two small generic seams in Sim). The view
+(the clubs' prefabs, the buttons, the meter, the flight's arc, the flags) is a later job; "What the view needs" below
+is its contract. The words are in `docs/GLOSSARY.md`: **club**, **shot** (Andrew's "swing": *swing* is already a
+gate's), **shot power**, **shot meter**, **addressing**, **player's ball**, **nudge**, **dropped hole**, **lip-out**,
+**mode command**, a body's **heading** and **steps**.
+
+## The clubs are items
+
+Three rows in `rules/items.json`, no `use` (the core needs none: golf reads its own table, so `Items.cs` and its checks
+don't change): `golf-driver`, `golf-wedge`, `golf-putter`, each with a name, a mass and an `srd` line saying they're
+ours, not the SRD's. Carried, dropped and thrown as any item is (`Carryable`, `NetItem`): the core never knows who holds
+what, so a shot names its club and the view sends only the club in hand.
+
+They lie by the course's tee, appended to `world/maps/valley/things.json` as a new chunk entry (3, 3), never inserted:
+the tee is (246, 240), so the clubs are at (243..245, 238), two cells north-west of it on the meadow. Until the view job
+builds their prefabs, `ThingSpawner` logs "no prefab" for them once and skips them; nothing else reads the kind.
+
+A club's flight is golf's rules, `rules/sim.json` `golf.clubs.<item id>`, whole numbers in cells and ticks:
+
+| club | `carry` | `roll` | `air` | `loft` |
+|---|---|---|---|---|
+| `golf-driver` | 48 (72 m) | 16 | 4 | 12 |
+| `golf-wedge` | 20 (30 m) | 2 | 2 | 24 |
+| `golf-putter` | 0 | 16 | 0 | 0 |
+
+- `carry`: cells in the air at full power; `roll`: cells rolled after it lands (or from the start, with no carry), at
+  full power. A shot of power p goes `carry × p / power` in the air and `max(1, roll × p / power)` on the ground
+  (whole-number division; `golf.power` is 100).
+- `air`: the cells it goes each tick in the air (driver 2 s for a full carry at 6 ticks a second); on the ground every
+  club-hit ball goes `golf.rollSteps` (2) cells a tick. A nudged ball goes one cell a tick, as every ball did.
+- `loft`: the arc's highest point in height steps (0.5 m), for the view only (the core's flight is flat: it carries
+  over water and hills and turns back off rock and walls, as a body always has).
+
+Golf-wide, beside the old keys: `power` 100 (the top of the shot meter), `rollSteps` 2, `holeSpeed` 6 (a lip-out above
+it). They were added to the base `sim.json` by hand, as every golf number before them (`abbe47c3` added `cupReach`):
+the rules MCP's `tune` changes existing `sim` numbers but can't add new ones. `Rules.Check` holds them (each is a
+number from 0) and `tune` can change them from now on, e.g. `tune golf.clubs.golf-driver.carry 64`.
+
+So the driver at full power carries 72 m and runs on 24 m, the wedge drops 30 m out and stops within 3 m, the putter
+rolls up to 24 m and less up a slope. That is short of a real driver (200 m and more): a ball that leaves the active
+chunks is out of bounds, and a character's reach keeps 2 chunks (128 cells) round it active, so 64 cells is safe from
+where the shooter stands. **Open question for Andrew: farther drives need the ball to keep its own chunks active (a
+ball with a reach), a Sim change.**
+
+## Commands: mode commands on their own channel
+
+A shot is a command into the core, sent by the view as an intent to the host, stamped for a tick and run by every peer
+in the same batch (lockstep). No existing command fits: a cast names a spell (and the host clamps its charge to the
+spell's), a room act is refused in a Locked room, kept for undo and hashed as an act, and every other command is the
+Hold's or the world's own. So Sim gets one generic seam (its own commit, `feat(sim): mode commands`):
+
+- `ModeCommand` (`Runtime/ModeCommand.cs`): the mode's name, a kind, the player, a word and up to 16 whole numbers.
+- `TickBatch.Modes`, run after the strikes; `World.ApplyMode(command)` gives it to the first installed mode whose
+  `WorldMode.Apply(ModeCommand)` takes it (a world without the mode ignores it).
+- `ModeChannel.Of(player)`: the "modes" lockstep channel. The host names the player (a peer's own say is never
+  trusted), as for casts. A frisbee's throw and a bowl will use the same channel.
+
+Golf's commands (`GolfCommands` builds them; mode "golf"):
+
+| kind | word | numbers | what it does |
+|---|---|---|---|
+| `place` | | x, y | puts the player's ball on that cell (open, dry, active ground), starting a new card: 0 strokes. A second place moves it |
+| `shot` | club id | ball x, ball y, hx, hy, power | hits the ball on that cell (the player's own, or the course's ball on its turn) with that club, on the heading (hx, hy) at that power |
+| `hole` | | x, y | drops the player's hole on that cell (open, dry, active ground), moving their last one |
+| `lift` | | | picks the player's ball up |
+
+A refused command (not their ball, a ball still moving, an unknown club, a cell under water) changes nothing and says
+why in the log once, so every peer refuses it the same. **Addressing** the ball (the "tee up" button) is the view's
+stance and isn't a command: it changes nothing shared. Where the shooter stands isn't checked (as a cast's cell isn't):
+the view only offers a shot within reach of the ball. **Open question: should the core check the shooter's stand is
+within a few cells of the ball?** It can (`world.Stands`), at the cost of a stand on every peer before every shot.
+
+## The ball's flight: bodies get a heading and steps
+
+A body went the four ways only, a cell a tick. A shot aimed anywhere needs any way, and a drive needs more than a cell
+a tick. Both are generic (a frisbee flies on a heading, a bowling ball rolls down a lane faster than a cell a tick), so
+they're a Sim body feature in their own commit (`feat(sim): bodies on a heading`):
+
+- `Body.Hx`, `Hy` (a whole-number heading) and `Err` (where it is between cells): `body.Launch(hx, hy, roll, carry)`
+  sends it along the line, one cell at a time on the line's cells (8-connected, Bresenham), so a shot east-north-east
+  goes two cells east for every one north. A body launched the old way (`Launch(dir, ...)`) keeps `Hx = Hy = 0` and
+  steps as before, byte for byte (every golden but golf's own is unchanged).
+- Turning back off rock turns the heading round. Running on downhill when it slows is the four ways, as before (the
+  heading is dropped).
+- `Body.CarryFrom` is the carry it was launched with, so the view can draw the arc (how far along the flight is).
+- `WorldMode.BodySteps(body)`: the cells a body goes each tick it moves (default 1). Golf answers the club's `air`, or
+  `golf.rollSteps` on the ground, for a club-hit ball, and 1 for a nudged one. Each step is the old step, so a ball
+  checks the water, the holes and the bounds at every cell it passes.
+
+Distances are counted in steps, so a diagonal shot goes about 1.4 times as far in metres as a straight one. **Open
+question: should the carry and roll be paid in metres (a diagonal step costing 3 against a straight step's 2)?** It's a
+small change in the body's step, left for now so the ground roll's costs (the climb, the drop) stay as they are.
+
+## Balls, strokes and holes
+
+- **The course's ball** is the one there's always been: on the course's tee from `golf.json` (or placed by an act),
+  anyone's to play, turn about (`turnTicks`, as before). A club's shot at it is a stroke on the course's card.
+- **A player's ball**: one each, `GolfState.Balls`, in the order they were first placed, keyed by the player's id. Placed
+  with `place`, hit only by its owner, its strokes its own. HORSE needs exactly this.
+- **Strokes**: one per shot. A spell's nudge isn't one (it was), takes no turn and changes no owner. A ball lost in water
+  or out of bounds goes back to where it was last hit from (the course's ball: its tee, as before), a stroke's penalty,
+  whoever sent it there: a nudge into the pond costs its owner a stroke. **Open question: should a nudge's loss cost
+  nothing?** Then a rival's Gust can't cost you a stroke, but neither can your own.
+- **Out of bounds**: the course's ball keeps to the course's box (`margin`), as before; a player's ball to the active
+  cells (leaving them is out).
+- **Holing**: any ball holes in any hole: the course's (its own ball exactly on it, as before; anyone else's within
+  `cupReach`) and every dropped hole (within `cupReach`). A ball with more than `holeSpeed` cells of roll left when it
+  reaches one lips out and runs on. Holing logs "Ana holed out in 3" and raises the **holed** event (fireworks,
+  `World.Triggers.cs`) for the ball's owner. The holed ball stays in its hole until its owner places or lifts it.
+- **Dropped holes**: `GolfState.Holes`, one each (keyed by the player), in the order first dropped. Not on water,
+  rock, a ball or the course's tee. **Open question: should a dropped hole have an owner's colour and be only for its
+  owner's ball?** Today any ball holes in it.
+- **Turns** stay for the course's ball only: a player's ball is always its owner's turn.
+
+## The save and the hash
+
+All golf's, in its slot (nothing in `World.Save.cs` or the casts checksum code changes):
+
+- `"golf"`: the course's row as before, with the body's heading, error, carry-from and club appended only when it has
+  them, so a course played only with spells saves and hashes as it did.
+- `"golfBalls"`: `[owner, x, y, dir, roll, carry, age, hx, hy, err, carryFrom, strokes, holed, fromX, fromY, club]` a
+  ball, in order; `"golfHoles"`: `[owner, x, y]` a hole. Written only when there are any.
+- The casts checksum text: `|g...` (the course) as before, then `|b...` a ball and `|h...` a hole, only when there are
+  any, so every hash of a world without them is unchanged.
+- The dragon's start keeps the course only. A chunk the dragon puts back puts the course back (as before) and takes
+  away any player's ball and dropped hole on it (there were none at the start).
+- A joiner gets it all in the snapshot (golf's slot is in the checksum), so a joiner arriving mid-flight steps the same
+  ball on from the same cell, heading, error and steps.
+
+## What the view needs (the contract for the view job)
+
+- **Which items are clubs**: `GolfClubs.Of(rules)` (`Runtime/Golf/GolfClubs.cs`): id to `GolfClub` (`Carry`, `Roll`,
+  `Air`, `Loft`), from `sim.json` `golf.clubs`. A held item whose id is a club turns the shoulder buttons over to golf.
+- **The buttons** (a proposal; the view job settles it with Andrew): the same for all three clubs. One bumper places
+  the ball at the wizard's feet (or lifts it if it's already there); the other addresses the ball (stand beside it,
+  aim with the stick or mouse), then held fills the shot meter and released shoots; a trigger held runs an aim marker
+  out from the wizard (the distance) and released drops the hole there.
+- **The shot meter**: shot power from 1 to `golf.power` (100). Its fill time is the view's feel (beside the cast's
+  charge in `Settings/CastFeel.asset`), not a rule: it only decides the number sent.
+- **Sending**: `GolfCommands.Place(player, x, y)`, `Shot(player, club, ballX, ballY, hx, hy, power)`, `Hole(player, x,
+  y)`, `Lift(player)`, requested on `ModeChannel.Of(...)` (registered beside the others in `NetChem`, the same order on
+  every peer; solo runs them in its batch). The heading is any whole-number vector, say the aim's cell offset times
+  some scale; the core keeps it as sent (each part from -1024 to 1024).
+- **Drawing the flight**: each ball is a `Body`: its cell, `Carry` and `CarryFrom` (the flight's progress), the
+  club's `Loft` (height = loft × 4 × p × (1 − p), p the progress) and its steps a tick (the club's `Air` or
+  `golf.rollSteps`) to ease between ticks. `world.Golf()` has the course, `Balls` and `Holes`.
+- **The holes' far-off markers**: the course's hole and every dropped hole get a flag with a tall beam that stays
+  visible from far (say from 150 m), coloured by its owner's look. View only.
+- **Logs**: the shot, a lip-out, a lost ball, holing out, a refusal: the view shows them as it shows golf's now.
+- **The events**: `GolfMode.Shot`, `BallStopped`, `BallHoled` (below) are there for the view too (a camera that follows
+  your ball, a chime).
+- **The call sites that change**: none outside golf; `world.Golf()`, `ApplyGolf`, `GolfWaiting` and `GolfState`'s ball
+  members stay as they were.
+
+## HORSE on it, later
+
+HORSE is a mode of its own (`HorseMode`, installed after golf), with its own slot (the order of play, the target and
+its radius, the letters), that:
+
+- listens to golf's events: `GolfMode.Shot` (who hit, which ball), `BallStopped` (a player's ball came to rest after a
+  shot, with its cell) and `BallHoled`. They're plain C# events on the mode, subscribed when HORSE is made for a world,
+  so a joiner's HORSE (made by `MadeFor`, in the same order) hears the same; they carry no state of their own;
+- sets the target where the leader's ball stopped, and for each other player's next stop measures it against the
+  radius, adding a letter on a miss;
+- uses golf's commands as they are (each player's own ball, placed and hit by them), refusing a shot out of turn by
+  its own command check, or by a `GolfMode.MayShoot` hook if that's simpler then.
+
+Nothing above needs to change for it.
+
+## What it cost
+
+(Filled in as the job lands: below.)
