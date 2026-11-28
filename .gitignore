@@ -41,5 +41,3 @@ tools/punchy-sync/obj/
 !/world/maps/world-12x10/map.json
 /world/maps/hills-12x10/*
 !/world/maps/hills-12x10/map.json
-# ...and its things: the hills aren't baked whole ("bake": false), so nothing writes them; only the game house's rack
-!/world/maps/hills-12x10/things.json

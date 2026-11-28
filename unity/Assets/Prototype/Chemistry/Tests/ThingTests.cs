@@ -37,6 +37,15 @@ namespace Chem.Tests
         }
 
         [Test]
+        public void TheHillsThingsAreInTheirMapJson()
+        {
+            var hills = WorldThings.Load(Path.Combine(ChemistryTests.WorldDir(), "..", "hills-12x10"));
+            Assert.That(hills.All.Select(t => t.Kind), Is.EqualTo(new[] { "golf-driver", "golf-wedge", "golf-putter" }), "the game house's rack");
+            Assert.That(hills.All.Select(t => t.Id.ToString()), Is.EqualTo(new[] { "107,87#0", "107,87#1", "107,87#2" }));
+            Assert.That(hills.Check(R), Is.Empty);
+        }
+
+        [Test]
         public void AThingsFileComesBeforeTheMapJsons()
         {
             string dir = Path.Combine(Path.GetTempPath(), "things-" + Guid.NewGuid().ToString("N"));
