@@ -13,10 +13,10 @@ public class GridAddOnTests
     }
 
     [Test]
-    public void TheGridAddsTheHoldProgressAndWaystonesInThatOrder()
+    public void TheGridAddsTheHoldProgressWaystonesAndGolfInThatOrder()
     {
         var names = GridAddOns.At(GridStage.Grid).Select(t => t.Name).ToArray();
-        Assert.That(names, Is.EqualTo(new[] { "HoldShow", "ProgressKeeper", "HoldBarricades", "HoldMoments", "Waystones" }));
+        Assert.That(names, Is.EqualTo(new[] { "HoldShow", "ProgressKeeper", "HoldBarricades", "HoldMoments", "Waystones", "GolfClubPlay" }));
     }
 
     [Test]
