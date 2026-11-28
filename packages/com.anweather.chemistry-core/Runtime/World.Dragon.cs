@@ -166,8 +166,8 @@ namespace Chem
             foreach (var m in installed) m.LateEnd();
             if (startSource == null) return true;
             AuditNext();
-            int budget = Rules.Sim.Dragon.Budget;
-            if (DragonSystem.State == null && budget > 0 && ChangedCount > budget) DragonSystem.Summon();
+            DragonSystem.Audited(ChangedCount);
+            foreach (var m in installed) m.Audited(ChangedCount);
             return true;
         }
 

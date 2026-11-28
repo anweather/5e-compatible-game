@@ -101,6 +101,29 @@ namespace Chem.Tests
             }
 
             public override void LateEnd() => Ends++;
+
+            public override void Audited(int changed) => Heard.Add(changed);
+
+            public readonly List<int> Heard = new List<int>();
+        }
+
+        [Test]
+        public void AModeHearsEachAuditWithTheWorldsCount()
+        {
+            var plain = new World(R, 128, 64, 1);
+            var unheard = new Thrice(plain);
+            plain.Install(unheard);
+            plain.Step();
+            Assert.That(unheard.Heard, Is.Empty, "a world that keeps no start has no audit");
+            var w = new World(R, 128, 64, 1);
+            var m = new Thrice(w);
+            w.Install(m);
+            w.KeepStart();
+            for (int x = 0; x < 30; x++) w.At(x, 3).T = "stone";
+            for (int t = 0; t < 4; t++) w.Step();
+            Assert.That(m.Heard.Count, Is.EqualTo(4), "one audit a tick");
+            Assert.That(m.Heard[m.Heard.Count - 1], Is.EqualTo(w.ChangedCount));
+            Assert.That(w.ChangedCount, Is.EqualTo(30));
         }
 
         const int LateStage = 8;

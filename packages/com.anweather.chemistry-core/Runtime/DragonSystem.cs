@@ -64,7 +64,13 @@ namespace Chem
             Summon();
         }
 
-        internal void Summon()
+        public override void Audited(int changed)
+        {
+            int budget = world.Rules.Sim.Dragon.Budget;
+            if (State == null && budget > 0 && changed > budget) Summon();
+        }
+
+        void Summon()
         {
             var p = world.Rules.Sim.Dragon;
             uint h = Sky.Hash(world.Seed, Flights, PathSalt);

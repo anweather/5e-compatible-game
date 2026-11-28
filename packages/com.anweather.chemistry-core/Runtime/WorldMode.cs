@@ -97,6 +97,10 @@ namespace Chem
         {
         }
 
+        public virtual void Audited(int changed)
+        {
+        }
+
         public virtual bool StartMoment(string id) => false;
 
         public virtual bool Apply(DefenseCommand command) => false;
