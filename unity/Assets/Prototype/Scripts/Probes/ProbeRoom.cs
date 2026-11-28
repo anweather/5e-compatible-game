@@ -466,7 +466,7 @@ public abstract class RoomProbe : ProbeScenario
 
     float slowestReach;
 
-    static readonly string[] ChecksumParts = { "cells", "rules", "things", "sky", "defense", "casts", "dragon", "land" };
+    static readonly IReadOnlyList<string> ChecksumParts = JoinSnapshot.PartNames;
 
     static string PartsApart(string mine, string theirs)
     {
@@ -476,7 +476,7 @@ public abstract class RoomProbe : ProbeScenario
         for (int k = 0; k < Math.Max(a.Length, b.Length); k++)
         {
             string x = k < a.Length ? a[k] : "", y = k < b.Length ? b[k] : "";
-            if (x != y) apart.Add($"{(k < ChecksumParts.Length ? ChecksumParts[k] : "part " + k)} here {x}, there {y}");
+            if (x != y) apart.Add($"{(k < ChecksumParts.Count ? ChecksumParts[k] : "part " + k)} here {x}, there {y}");
         }
         return apart.Count == 0 ? "" : " (" + string.Join("; ", apart) + ")";
     }

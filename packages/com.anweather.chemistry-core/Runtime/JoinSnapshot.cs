@@ -17,7 +17,7 @@ namespace Chem
     {
         public const int Format = 1;
 
-        public static readonly IReadOnlyList<string> PartNames = new[] { "cells", "rules", "things", "sky", "defense", "casts and stands", "dragon", "land" };
+        public static readonly IReadOnlyList<string> PartNames = new[] { "cells", "rules", "things", "sky", "casts and stands", "dragon", "land" };
 
         JoinSnapshot(int tick, string save, IReadOnlyList<ActiveMod> mods, IReadOnlyList<string> checksum)
         {
@@ -37,7 +37,7 @@ namespace Chem
             if (world == null) throw new ArgumentNullException(nameof(world));
             return new[]
             {
-                world.CellHash(), world.Rules.Fingerprint, world.ThingsNow.Fingerprint, world.SkyHash(), world.DefenseHash(),
+                world.CellHash(), world.Rules.Fingerprint, world.ThingsNow.Fingerprint, world.SkyHash(),
                 world.CastHash(), world.DragonSystem.Hash(), world.LandHash(),
             };
         }

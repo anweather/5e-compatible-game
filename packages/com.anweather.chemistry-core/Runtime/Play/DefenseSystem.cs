@@ -7,7 +7,7 @@
 // climb or drop of more than a step) more and slower, a raised wall a lot (they batter it down a step at a time if
 // there is no better way), and blocking terrain can't be crossed. Ties go N, E, S, W. All whole numbers, so every
 // machine agrees. Chem.Play's (PlayModes owns one and ticks it after the raiders), with its DefenseState, the state's
-// text (the defense field's own hash, World.DefenseHash) and its save ("defense", in the save's head). It reads the
+// text and its save ("defense"), both in PlayModes' slot. It reads the
 // cells and the rules; it writes the DefenseState, the world's raiders (spawned, stepped, cleared), a raised wall it
 // batters, and the log.
 using System;
@@ -263,7 +263,7 @@ namespace Chem
             return sb.ToString();
         }
 
-        internal string FieldText() => State == null ? "" : Text();
+        internal string FieldText() => State == null ? "" : "|D" + Text();
 
         static readonly string[] HashedStatuses = { "burning", "wet", "frozen", "snagged" };
 

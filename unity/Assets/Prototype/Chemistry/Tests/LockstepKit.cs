@@ -30,12 +30,12 @@ namespace Chem.Tests
 
         internal static string[] Parts(World w) => new[]
         {
-            w.CellHash(), w.Rules.Fingerprint, w.ThingsNow.Fingerprint, w.SkyHash(), w.DefenseHash(), w.CastText(""), w.DragonSystem.Hash(), w.LandHash(),
+            w.CellHash(), w.Rules.Fingerprint, w.ThingsNow.Fingerprint, w.SkyHash(), w.CastText(""), w.DragonSystem.Hash(), w.LandHash(),
             w.StrikeText(),
         };
 
-        internal static readonly string[] PartNames = { "cells", "rules", "things", "sky", "defense", "casts but the stands", "dragon", "land", "stands" };
-        internal const int StandsPart = 8;
+        internal static readonly string[] PartNames = { "cells", "rules", "things", "sky", "casts but the stands", "dragon", "land", "stands" };
+        internal const int StandsPart = 7;
 
         internal static bool ChecksumTick(World w, int tick) => tick % RollingHash.Every == 0 || tick % RollingHash.WindowFor(w) == 0;
 

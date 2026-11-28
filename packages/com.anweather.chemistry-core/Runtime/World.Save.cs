@@ -67,13 +67,10 @@ namespace Chem
                 ["wind"] = Wind.HasValue ? new JArray(Wind.Value.dir, Wind.Value.ticks) : null,
                 ["meteors"] = new JArray(falling.Select(m => new JArray(m.x, m.y, m.lands))),
                 ["nextEntityId"] = RaiderSystem.NextEntityId,
-                ["defense"] = JValue.CreateNull(),
                 ["raiders"] = new JArray(RaiderSystem.List.Select(SaveRaider)),
             };
-            SaveModesAt(SavePlace.Head, save);
             if (WrapX) save["wrap"] = WrapY ? "torus" : "ew";
             if (IsOpen) save["open"] = SaveFills();
-            SaveModesAt(SavePlace.AfterOpen, save);
             if (hands.Count > 0) save["hands"] = new JArray(hands.Values.Select(SaveHands));
             if (casts.Count > 0) save["casts"] = new JArray(casts.Values.Select(SaveCast));
             if (crackedThings.Count > 0) save["crackedThings"] = new JArray(crackedThings.Select(t => t.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -83,7 +80,6 @@ namespace Chem
             SaveMachines(save);
             SaveModes(save);
             SaveDragon(save);
-            SaveModesAt(SavePlace.AfterDragon, save);
             SaveRoom(save);
             SavePlaced(save);
             SaveActs(save);

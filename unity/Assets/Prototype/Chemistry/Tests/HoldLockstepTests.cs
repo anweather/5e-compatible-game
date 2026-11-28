@@ -27,7 +27,7 @@ namespace Chem.Tests
             return r;
         }
 
-        static string Others(World w) => w.SkyHash() + "/" + w.DefenseHash() + "/" + w.CastHash() + "/" + w.DragonSystem.Hash() + "/" + w.LandHash();
+        static string Others(World w) => w.SkyHash() + "/" + w.CastHash() + "/" + w.DragonSystem.Hash() + "/" + w.LandHash();
 
         static string Checksum(World w) => w.CellHash() + "/" + Others(w);
 

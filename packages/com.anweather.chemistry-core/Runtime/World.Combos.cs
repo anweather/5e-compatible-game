@@ -204,7 +204,7 @@ namespace Chem
         public string CastHash() => Fnv1a.Hash(CastText(StrikeText()));
 
         public string CastText(string stands) =>
-            CastState() + WhirlState() + WaveState() + BoulderState() + ModesText() + ModesTextAt(TextPlace.AfterSlots) + RoomText() + stands + ModesTextAt(TextPlace.AfterStands) + HandsText() + PlacedText() + ActText() + LaidText() + TriggerText();
+            CastState() + WhirlState() + WaveState() + BoulderState() + ModesText() + RoomText() + stands + HandsText() + PlacedText() + ActText() + LaidText() + TriggerText();
 
         public string WhirlState() => string.Concat(whirls.Select(ww => $"|{Whole(ww.X)}:{Whole(ww.Y)}:{Whole(ww.Age)}:{ww.Carrying ?? "-"}"));
 
