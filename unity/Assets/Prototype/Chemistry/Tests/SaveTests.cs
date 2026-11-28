@@ -342,7 +342,7 @@ namespace Chem.Tests
             string pinned = save.Replace(R.Fingerprint, "rules");
             uint hash = 0x811c9dc5;
             foreach (char c in pinned) hash = (hash ^ c) * 0x01000193;
-            Assert.That(hash.ToString("x", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo("6b589041"), "the format (a change here means old saves need a new SaveFormat)");
+            Assert.That(hash.ToString("x", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo("d8925310"), "the format (a change here means old saves need a new SaveFormat)");
         }
 
         [Test]
@@ -390,7 +390,7 @@ namespace Chem.Tests
             Assert.Throws<SaveException>(() => World.Load(save, R, new Meadow(W, H, 4, "test-meadow-2")));
             var modded = R.WithMods(new[] { ModPatch.Parse("{ \"sim\": { \"fire\": { \"spreadChance\": 0.9 } } }") });
             Assert.That(Assert.Throws<SaveException>(() => World.Load(save, modded, source)).Message, Does.Contain("other rules"));
-            Assert.Throws<SaveException>(() => World.Load(save.Replace("\"format\":1", "\"format\":99"), R, source));
+            Assert.Throws<SaveException>(() => World.Load(save.Replace("\"format\":2", "\"format\":99"), R, source));
             Assert.Throws<SaveException>(() => World.Load("not a save", R, source));
         }
 

@@ -47,6 +47,7 @@ namespace Chem
 
         void SaveModes(JObject save)
         {
+            DragonSystem.SaveSlot(save);
             foreach (var m in installed) m.SaveSlot(save);
         }
 

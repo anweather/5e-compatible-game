@@ -257,9 +257,7 @@ namespace Chem
             SaveModesStart(start);
             save["start"] = start;
             SaveStarts(start);
-            save["audit"] = new JArray(DragonSystem.Flights, auditAt);
-            var d = DragonSystem.State;
-            if (d != null) save["dragon"] = new JArray((int)d.Phase, d.Until, d.AlongX, d.FromFar, d.Back, d.Pass, d.Passes, d.Travelled, d.Done);
+            save["audit"] = auditAt;
         }
 
         void SaveStarts(JObject start)
@@ -327,10 +325,7 @@ namespace Chem
         {
             if (!(s["start"] is JObject)) return;
             KeepStart();
-            DragonSystem.Flights = (int)s["audit"][0];
-            auditAt = (int)s["audit"][1];
-            if (!(s["dragon"] is JArray a)) return;
-            DragonSystem.State = new DragonState { Phase = (DragonPhase)(int)a[0], Until = (int)a[1], AlongX = (bool)a[2], FromFar = (bool)a[3], Back = (bool)a[4], Pass = (int)a[5], Passes = (int)a[6], Travelled = (int)a[7], Done = (int)a[8] };
+            auditAt = (int)s["audit"];
         }
 
         void TotalChanged()

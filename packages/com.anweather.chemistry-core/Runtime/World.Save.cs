@@ -28,7 +28,7 @@ namespace Chem
 
     public sealed partial class World
     {
-        public const int SaveFormat = 1;
+        public const int SaveFormat = 2;
 
         public void MakeFrom(IChunkSource source)
         {
@@ -125,6 +125,7 @@ namespace Chem
             if (open != null) w.LoadFills(open);
             else w.MakeFrom(source);
             w.LoadStart(s);
+            w.DragonSystem.LoadSlot(s);
             w.NoteBaseBuildings();
             w.LoadState(s);
             w.LoadFits(s);

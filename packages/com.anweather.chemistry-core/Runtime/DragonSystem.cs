@@ -9,18 +9,39 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Newtonsoft.Json.Linq;
 
 namespace Chem
 {
-    public sealed class DragonSystem
+    public sealed class DragonSystem : WorldMode
     {
         const uint PathSalt = 17;
 
         readonly World world;
 
         internal DragonSystem(World world)
+            : base(world)
         {
             this.world = world;
+        }
+
+        public override WorldMode MadeFor(World world) => new DragonSystem(world);
+
+        public override void SaveSlot(JObject save)
+        {
+            var d = State;
+            if (Flights == 0 && d == null) return;
+            var row = new JArray(Flights);
+            if (d != null)
+                foreach (var v in new JToken[] { (int)d.Phase, d.Until, d.AlongX, d.FromFar, d.Back, d.Pass, d.Passes, d.Travelled, d.Done }) row.Add(v);
+            save["dragon"] = row;
+        }
+
+        public override void LoadSlot(JObject save)
+        {
+            if (!(save?["dragon"] is JArray a)) return;
+            Flights = (int)a[0];
+            if (a.Count > 1) State = new DragonState { Phase = (DragonPhase)(int)a[1], Until = (int)a[2], AlongX = (bool)a[3], FromFar = (bool)a[4], Back = (bool)a[5], Pass = (int)a[6], Passes = (int)a[7], Travelled = (int)a[8], Done = (int)a[9] };
         }
 
         public DragonState State { get; internal set; }
