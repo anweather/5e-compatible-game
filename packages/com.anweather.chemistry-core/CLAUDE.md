@@ -33,7 +33,8 @@ section 2 walks through the files; `docs/WORLD_STREAMING.md` covers chunks.
   save reach them). A test that plays one of them goes in `Chem.Play.Tests` and installs them.
 - **`Runtime/Golf/` is `Chem.Play.Golf`** (its asmdef; `core/Chem.Play.Golf`), a mini-game on `Chemistry` alone (D22,
   `docs/design/minigames.md`): `GolfMode`, a `WorldMode` installed with `GolfMode.Install(world)`, its state in its
-  own slot, its ball a `Body`; `world.Golf()` and `ApplyGolf` are its extensions. Its tests are the Chemistry tests'
+  own slot, its balls `Body`s, its clubs' numbers `sim.json` `golf.clubs` (`GolfClubs`); `world.Golf()` and `ApplyGolf` are
+  its extensions, and its players' input is mode commands (`GolfCommands`, `docs/design/golf-clubs.md`). Its tests are the Chemistry tests'
   `Golf*.cs` (`core/Chem.Play.Golf.Tests`). A new mini-game is another folder like it, by the recipe in
   `docs/design/minigames.md`, and changes nothing in `Runtime/*.cs`.
 
@@ -44,7 +45,8 @@ modes in install order for their slots (save, casts checksum text, the dragon's 
 world calls them; `PlayModes`' state also keeps the older places it had in the save and the text, `SaveAt`/`TextAt`),
 what the world asks of them as it runs (the Hold's: its tick, a moment, the commands, zones, stands, a run's locks
 and picks), the events (a map laid, a chunk the dragon reset, a spell striking or landing on a body, a body's
-steps) and acts of a kind the world doesn't know. `Body.cs` and `World.Bodies.cs` are the thrown or rolled bodies the
+steps) and acts of a kind the world doesn't know,
+and the mode commands (`WorldModeCommand.cs`: a batch's `Modes`, to the first mode whose `Apply` takes one). `Body.cs` and `World.Bodies.cs` are the thrown or rolled bodies the
 world steps after the boulders. A save loads before its modes are installed: the world keeps it until the first
 tick and hands each mode its part as it's installed, so install modes before a world ticks. A mode uses only the
 core's public members (no `InternalsVisibleTo` for it; `Chem.Play`, older, still has one).

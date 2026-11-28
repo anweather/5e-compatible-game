@@ -45,6 +45,12 @@ name, no statics: the installed list is the world's own field.
 - **Acts.** `KnowsAct(kind, what)`, `Act(kind, what, cells)` (cells placed, 0 for refused) and `ActStays(kind)` (why
   it can't be taken back, or null). `World.Acts.cs` asks them for any kind it doesn't know itself, so the act
   "golf" (a ball, a cup) is golf's.
+- **Mode commands** (`Runtime/WorldModeCommand.cs`, `docs/design/golf-clubs.md`). A player's input to a mode is a
+  `ModeCommand` (the mode, a kind, the player, a word, up to 16 whole numbers) in the batch's `Modes`, run after the
+  strikes; `world.ApplyMode(command)` hands it to the first installed mode whose `Apply(ModeCommand)` takes it, and a
+  world without that mode lets it pass. It travels on the "modes" lockstep channel (`ModeChannel.Of(player)`; the host
+  names the player), and the lockstep kit's `Stamp.Modes` carries it in a test. Golf's place, shot, hole and lift are
+  ones; a frisbee's throw or a bowl needs no new command list.
 
 ## Bodies (Sim, `Runtime/Body.cs`, `World.Bodies.cs`)
 
@@ -53,7 +59,10 @@ A **body** is a thrown or rolled thing the core steps: integer cell, direction, 
 its slot: the world never saves or hashes a body itself. Each tick, at the place golf's tick was (after the
 boulders), the world steps every moving body of every mode, modes in install order:
 
-- a body moves once every `BodyEvery(body)` ticks (golf: `sim.json` `golf.every`), while `BodyMoves(body)`;
+- a body moves once every `BodyEvery(body)` ticks (golf: `sim.json` `golf.every`), while `BodyMoves(body)`, and then
+  `BodySteps(body)` cells (golf: a club's `air` in flight, `golf.rollSteps` on the ground; 1 for anything else);
+- it goes along its **heading** (`body.Launch(hx, hy, roll, carry)`: any whole-number way, the line's cells eight ways,
+  Bresenham) or, launched on a `Dir`, the four ways as it always did;
 - **in the air** it carries over water and hills, turning back off what blocks it (rock, a raised wall);
 - **on the ground** it rolls on, paying a cell per step plus the climb (the land's height steps), getting the drop
   back going down, turns back off what blocks it (losing a cell of roll: `BodyBounced`), and when it runs out it
@@ -64,7 +73,8 @@ boulders), the world steps every moving body of every mode, modes in install ord
   (water? the cup?) and returns true when it took the body out of play;
 - a step that ends with the body at rest raises `BodyStopped(body)`.
 
-`body.Launch(dir, roll, carry)` starts one going. A frisbee's glide is a long carry with its own `BodyEvery`; a bowling
+`body.Launch(dir, roll, carry)` or `body.Launch(hx, hy, roll, carry)` starts one going; `CarryFrom` keeps the carry
+it was launched with, for a view's arc. A frisbee's glide is a long carry with its own `BodyEvery`; a bowling
 ball's hook is the mode turning `body.Dir` in `BodyArrived`; pins are bodies too, knocked by the ball's
 `BodyArrived` on their cell. None of it is engine code.
 
@@ -94,8 +104,10 @@ into exactly one project (`core/Chem.Tests.props`).
 ## Golf on it
 
 `Runtime/Golf/` is `Chem.Play.Golf` (its asmdef; `core/Chem.Play.Golf`), on `Chemistry` alone: `Golf.cs` (the
-command and the state; the ball is a `Body`), `GolfMode.cs` (what was `GolfSystem`), `WorldGolf.cs`
-(`world.Golf()`, `ApplyGolf`, `GolfWaiting`, `GolfMode.Of(world)`). Its own project, not `Chem.Play`, so a golf change
+command and the state: the course, the players' balls and dropped holes; each ball is a `Body`), `GolfMode.cs` (what
+was `GolfSystem`), `GolfClubs.cs` (the clubs' numbers from `sim.json` `golf.clubs`, and `GolfCommands`, its mode
+commands), `WorldGolf.cs` (`world.Golf()`, `ApplyGolf`, `GolfWaiting`, `GolfMode.Of(world)`). Clubs, shots, a
+player's ball and dropped holes: `docs/design/golf-clubs.md`. Its own project, not `Chem.Play`, so a golf change
 runs golf's tests and not the Hold's, and a Hold change doesn't run golf's. Its rule numbers stay in `sim.json`
 `golf` (`GolfParams`, read with the rules). Its tests are `Golf*.cs` in the Chemistry tests (`Chem.Play.Golf.Tests`).
 The view's half (`Scripts/Modes/GolfCourse.cs`, the probes) reads it through `world.Golf()` and draws through

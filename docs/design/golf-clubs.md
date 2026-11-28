@@ -24,9 +24,15 @@ don't change): `golf-driver`, `golf-wedge`, `golf-putter`, each with a name, a m
 ours, not the SRD's. Carried, dropped and thrown as any item is (`Carryable`, `NetItem`): the core never knows who holds
 what, so a shot names its club and the view sends only the club in hand.
 
-They lie by the course's tee, appended to `world/maps/valley/things.json` as a new chunk entry (3, 3), never inserted:
-the tee is (246, 240), so the clubs are at (243..245, 238), two cells north-west of it on the meadow. Until the view job
-builds their prefabs, `ThingSpawner` logs "no prefab" for them once and skips them; nothing else reads the kind.
+They'll lie by the course's tee, appended to `world/maps/valley/things.json` as a new chunk entry (3, 3), never
+inserted: the tee is (246, 240), so the clubs go at (243..245, 238), two cells north-west of it on the meadow
+(`{ "kind": "golf-driver", "cell": [51, 46] }`, then the wedge at [52, 46] and the putter at [53, 46]). **That append is
+the view job's, not this one's**: the nine (`world/maps/nine`) pins the valley and carries its things into its
+generated chunks, so the three rows change the nine's chunk goldens (`ChunkGenTests.TheChunkHashesAreTheGoldens`,
+`ScaleIslandTests.TheMiddleChunksAreTheNines`) and the valley's count (`ThingTests.TheValleysThingsLoadAndFitTheRules`:
+25 things to 28), and without prefabs `ThingSpawner` would only log "no prefab" for them. The view job adds them with
+their prefabs and moves those three goldens on purpose, in one commit. Until then a club comes from the rules alone
+(the Editor's spawn, a mod's `add_thing`, or a test).
 
 A club's flight is golf's rules, `rules/sim.json` `golf.clubs.<item id>`, whole numbers in cells and ticks:
 
@@ -46,7 +52,9 @@ A club's flight is golf's rules, `rules/sim.json` `golf.clubs.<item id>`, whole 
 
 Golf-wide, beside the old keys: `power` 100 (the top of the shot meter), `rollSteps` 2, `holeSpeed` 6 (a lip-out above
 it). They were added to the base `sim.json` by hand, as every golf number before them (`abbe47c3` added `cupReach`):
-the rules MCP's `tune` changes existing `sim` numbers but can't add new ones. `Rules.Check` holds them (each is a
+the rules MCP's `tune` changes existing `sim` numbers but can't add new ones. Golf reads them from the rules in force
+through `Rules.ToJson()` (`GolfClubs.Of`, cached per rules on the mode), so `GolfParams` in Sim's `RuleModes.cs` didn't
+change; a `Rules.Section(name)` read would be cheaper, a small Rules change left for when another mode wants it. `Rules.Check` holds them (each is a
 number from 0) and `tune` can change them from now on, e.g. `tune golf.clubs.golf-driver.carry 64`.
 
 So the driver at full power carries 72 m and runs on 24 m, the wedge drops 30 m out and stops within 3 m, the putter
@@ -62,7 +70,8 @@ in the same batch (lockstep). No existing command fits: a cast names a spell (an
 spell's), a room act is refused in a Locked room, kept for undo and hashed as an act, and every other command is the
 Hold's or the world's own. So Sim gets one generic seam (its own commit, `feat(sim): mode commands`):
 
-- `ModeCommand` (`Runtime/ModeCommand.cs`): the mode's name, a kind, the player, a word and up to 16 whole numbers.
+- `ModeCommand` (`Runtime/WorldModeCommand.cs`; named so the module map counts it with `WorldMode.cs`, not the rules'
+  `Mod*` files): the mode's name, a kind, the player, a word and up to 16 whole numbers.
 - `TickBatch.Modes`, run after the strikes; `World.ApplyMode(command)` gives it to the first installed mode whose
   `WorldMode.Apply(ModeCommand)` takes it (a world without the mode ignores it).
 - `ModeChannel.Of(player)`: the "modes" lockstep channel. The host names the player (a peer's own say is never
@@ -150,8 +159,8 @@ All golf's, in its slot (nothing in `World.Save.cs` or the casts checksum code c
   out from the wizard (the distance) and released drops the hole there.
 - **The shot meter**: shot power from 1 to `golf.power` (100). Its fill time is the view's feel (beside the cast's
   charge in `Settings/CastFeel.asset`), not a rule: it only decides the number sent.
-- **Sending**: `GolfCommands.Place(player, x, y)`, `Shot(player, club, ballX, ballY, hx, hy, power)`, `Hole(player, x,
-  y)`, `Lift(player)`, requested on `ModeChannel.Of(...)` (registered beside the others in `NetChem`, the same order on
+- **Sending**: `GolfCommands.PlaceBall(player, x, y)`, `Hit(player, club, ballX, ballY, hx, hy, power)`,
+  `DropHole(player, x, y)`, `LiftBall(player)`, requested on `ModeChannel.Of(...)` (registered beside the others in `NetChem`, the same order on
   every peer; solo runs them in its batch). The heading is any whole-number vector, say the aim's cell offset times
   some scale; the core keeps it as sent (each part from -1024 to 1024).
 - **Drawing the flight**: each ball is a `Body`: its cell, `Carry` and `CarryFrom` (the flight's progress), the
@@ -160,26 +169,103 @@ All golf's, in its slot (nothing in `World.Save.cs` or the casts checksum code c
 - **The holes' far-off markers**: the course's hole and every dropped hole get a flag with a tall beam that stays
   visible from far (say from 150 m), coloured by its owner's look. View only.
 - **Logs**: the shot, a lip-out, a lost ball, holing out, a refusal: the view shows them as it shows golf's now.
-- **The events**: `GolfMode.Shot`, `BallStopped`, `BallHoled` (below) are there for the view too (a camera that follows
+- **The events**: `GolfMode.BallShot`, `BallStopped`, `BallHoled` (below) are there for the view too (a camera that follows
   your ball, a chime).
-- **The call sites that change**: none outside golf; `world.Golf()`, `ApplyGolf`, `GolfWaiting` and `GolfState`'s ball
-  members stay as they were.
+- **The call sites that change**: none fail to compile: `world.Golf()`, `ApplyGolf`, `GolfWaiting` and `GolfState`'s
+  ball members (now properties over `GolfState.Course`) stay. What changes in behaviour, for the view job to fix and see
+  in the Editor (not run here): `ProbeGolf` ("a_stroke_counts" after a Gust, and its loop of Gusts until holed) and
+  `ProbeCup` ("a_bolt_moved_it" checks strokes) assume a spell is a stroke; `GolfCourse`'s HUD says "hit the ball with
+  any spell" and its arc (`Flight`) is sized by `ThrowCarry`, not a club's carry; the players' balls and dropped holes
+  aren't drawn at all yet.
 
 ## HORSE on it, later
 
 HORSE is a mode of its own (`HorseMode`, installed after golf), with its own slot (the order of play, the target and
 its radius, the letters), that:
 
-- listens to golf's events: `GolfMode.Shot` (who hit, which ball), `BallStopped` (a player's ball came to rest after a
+- listens to golf's events: `GolfMode.BallShot` (who hit, which ball), `BallStopped` (a player's ball came to rest after a
   shot, with its cell) and `BallHoled`. They're plain C# events on the mode, subscribed when HORSE is made for a world,
   so a joiner's HORSE (made by `MadeFor`, in the same order) hears the same; they carry no state of their own;
 - sets the target where the leader's ball stopped, and for each other player's next stop measures it against the
   radius, adding a letter on a miss;
-- uses golf's commands as they are (each player's own ball, placed and hit by them), refusing a shot out of turn by
-  its own command check, or by a `GolfMode.MayShoot` hook if that's simpler then.
+- uses golf's commands as they are (each player's own ball, placed and hit by them). Golf is installed first and takes
+  its own commands (the first installed mode whose `Apply` takes one has it), so HORSE never sees a shot before golf
+  plays it: refusing a shot out of turn needs one small golf hook then (`GolfMode.MayShoot`, a `Func<string, bool>` a
+  mode on top sets), a golf change only.
 
-Nothing above needs to change for it.
+Nothing in Sim needs to change for it.
 
 ## What it cost
 
-(Filled in as the job lands: below.)
+This job was also the proof that the mini-game split (D22) pays. The ledger, from `git diff --numstat` per commit and
+`tools/workers/gates.sh` timed per commit (`GATES_BASE=<commit>~1`, the Mac, 2026-11-28: build, format and the chosen
+tests; the Unity view's part comes with the view job).
+
+### Per commit
+
+| commit | where | files | + / − | gates `modules.mjs choose` picked | gate |
+|---|---|---|---|---|---|
+| `docs: golf clubs design and words` | docs | 2 | 223 / 7 | none (docs; GLOSSARY.md is read by Rules and Sim tests: their run) | lint only |
+| `feat(sim): mode commands for world modes` | Sim (`TickBatch.cs`, `World.Bodies.cs`, `WorldMode.cs`, new `WorldModeCommand.cs`) | 4 (+1 meta) | 97 / 6 | runtime-sim and runtime-sim-modes: Sim, Lockstep, Play, Golf, Hold.Runner and Rules.Mcp tests in full (Rules.Mcp for ModeCommandTests' file), the rest the Unit smoke | 135 s |
+| | its tests (`ModeCommandTests.cs`, the kit's `Stamp.Modes`) | 2 (+1 meta) | 90 / 1 | | |
+| | tools (`modules.json`) | 1 | 1 / 1 | | |
+| `feat(sim): bodies on a heading, steps a tick` | Sim (`Body.cs`, `World.Bodies.cs`, `WorldMode.cs`) | 3 | 74 / 11 | runtime-sim-modes: the same six in full, the rest the smoke | 115 s |
+| | its tests (`BodyHeadingTests.cs`) | 1 (+1 meta) | 102 / 0 | | |
+| `feat(rules): golf clubs as items, their flight` | rules (`items.json`, `sim.json`) | 2 | 12 / 1 | rules: every project that reads the rules (13 of 14) in full | 273 s |
+| | a rules golden (`ComponentTests.cs`) | 1 | 1 / 1 | | |
+| `feat(golf): clubs, players' balls, dropped holes` | Chem.Play.Golf (`Golf.cs`, `GolfMode.cs`, new `GolfClubs.cs`) | 3 (+1 meta) | 517 / 81 | runtime-golf, tests-golf: Chem.Play.Golf.Tests in full, the rest the smoke | **65 s** |
+| | its tests (`GolfClubTests.cs`, `GolfJoinTests.cs`, `GolfTests.cs`, `BallInCupTests.cs`) | 4 (+1 meta) | 329 / 24 | | |
+| `docs: golf clubs' cost, the seams in minigames` | docs | 3 | this section | none | lint only |
+
+Nothing in Chem.Play (the Hold), the view (`Scripts/`), `world/` or any other project changed.
+
+### Outside golf, its tests, the rules and the docs
+
+- **`TickBatch.cs`, `WorldModeCommand.cs`, `WorldMode.cs`, `World.Bodies.cs` (Sim): the mode commands.** No command
+  reached a mode with a player's input: casts name a spell and clamp the charge, room acts are refused in a Locked room
+  and kept for undo. One generic list in the batch and one virtual is the seam; the lockstep channel lives beside the
+  command, so `LockstepChannels.cs` (the Lockstep module, which runs every project) didn't change.
+- **`Body.cs`, `World.Bodies.cs`, `WorldMode.cs` (Sim): a heading and steps a tick.** A body went the four ways a cell a
+  tick; a shot aimed anywhere and a drive at 4 cells a tick need both. A Dir-launched body steps byte for byte as before
+  (every golden outside golf held, and golf's own course goldens too).
+- **`LockstepKit.cs` (the late-join harness):** `Stamp.Modes`, so a mode's join tests can stamp mode commands.
+- **`ComponentTests.ComponentBitsMatchTheSandbox`:** its golden hashes every item id, so three new item rows move it
+  (`b4bce67a` to `3425847a`); the bits themselves are unchanged (the clubs have no components).
+- **`modules.json`:** the comment naming the modes' seam files.
+- **Not touched, on purpose:** `world/maps/valley/things.json` (the clubs' places): the nine carries the valley's things
+  into its chunk goldens, so it's the view job's, with the prefabs (above). `RuleModes.cs`/`GolfParams` (golf parses
+  its new numbers itself), `Items.cs` (the clubs need no `use`), `World.Save.cs` and the casts checksum code (all in
+  golf's slot).
+
+### Before the split: the same feature on the old tree
+
+At `7bc9c814` golf was Sim's: `Runtime/GolfSystem.cs` (the ball's own step, its save and text), `Runtime/Golf.cs` (the
+state and `GolfParams`), saved from `World.Save.cs` (`GolfSystem.Save`), its start kept in `World.Dragon.cs`
+(`startGolf`), its text in `World.Combos.cs`' casts checksum, its reads in `World.Play.cs`; there were no modes, no
+bodies and no lockstep kit, and `modules.json` mapped every `Runtime/` file to runtime-sim, "everything". The same
+feature would have touched:
+
+- `GolfSystem.cs`, `Golf.cs` (the clubs, the players' balls and holes, the heading and steps in golf's own step);
+- `World.Dragon.cs` (a start of the course alone, and a chunk reset that drops the players' balls);
+- a golf command list in `TickBatch.cs`, its channel in `LockstepChannels.cs` and `World.Play.cs`'s `ApplyGolfShot`
+  (no generic command: the next mini-game would add its own again);
+- `World.Spells.cs`/`RaiderSystem.cs` only if the nudge's call changed (it can stay inside `GolfSystem`);
+- tests: `GolfTests.cs` (in Chem.Play.Tests then), `LateJoinTests.cs` (golf's joins, with its own harness, in the
+  Lockstep tests), `BallInCupTests.cs` (in Rules.Mcp.Tests), `ComponentTests.cs`, and the new club tests in one of
+  those projects;
+- the same rules rows.
+
+Every one of those code files is runtime-sim, and every core change then ran the whole suite, about **206 s** a
+landing (the figure for that tree; the whole suite measured here, the rules commit's run, was 273 s on this Mac). So:
+
+| | before (estimate) | now (measured) |
+|---|---|---|
+| golf's code and tests | 206 s, everything | 65 s, golf's tests and the smoke |
+| the command seam | 206 s, in Sim and Lockstep (and again for the next mini-game) | 135 s, once, generic |
+| the body's heading and steps | inside golf's 206 s | 115 s, once, generic |
+| the rules rows | the whole suite | 273 s, the whole suite (rules are read by everything, both layouts) |
+| code files outside golf | none could be: all 6 (`GolfSystem.cs`, `Golf.cs`, `World.Dragon.cs`, `World.Play.cs`, `TickBatch.cs`, `LockstepChannels.cs`) were Sim or Lockstep | 5 Sim files, for two seams any mini-game reuses, and the kit |
+| test projects whose files changed | 3 (Chem.Play, Chem.Lockstep, Rules.Mcp) and the rules' | golf's, the Sim tests' two new fixtures, the kit and the rules' golden |
+
+Each later golf change (HORSE, a club's tuning in code, the view's needs) lands on the 65 s gate, where before it was
+206 s; a frisbee or bowling game gets mode commands, a heading and steps without touching Sim.
