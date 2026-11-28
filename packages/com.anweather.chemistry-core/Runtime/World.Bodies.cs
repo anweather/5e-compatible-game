@@ -1,8 +1,8 @@
 // The world's modes and their bodies (D22, docs/design/minigames.md). The installed modes, in install order, and the
 // places the world calls them: their slots in the save, the casts checksum text and the dragon's start; a map laid; a
-// chunk the dragon put back; a spell striking or landing on a body; acts of a kind the world doesn't know. A world
-// loads before its modes are installed, so it keeps the save it read until the first tick and gives each mode its
-// part as it's installed. The bodies' step is golf's ball's, line for line from sandbox/src/golf.ts: each tick, after
+// chunk the dragon put back; a spell striking or landing on a body; acts of a kind the world doesn't know; a mode
+// command (WorldWorldModeCommand.cs), to the first mode that takes it. A world loads before its modes are installed, so it keeps
+// the save it read until the first tick and gives each mode its part as it's installed. The bodies' step is golf's ball's, line for line from sandbox/src/golf.ts: each tick, after
 // the boulders, a moving body of each mode (modes in install order, a mode's bodies in its order) moves a cell when its
 // time comes. In the air it carries over water and hills and turns back off what blocks it; on the ground it rolls
 // on, paying a cell and the climb, getting the drop back, turns back off rock (a cell of roll lost) and runs on
@@ -83,6 +83,13 @@ namespace Chem
             foreach (var m in installed)
                 if (m.KnowsAct(kind, what)) return m;
             return null;
+        }
+
+        public void ApplyMode(ModeCommand command)
+        {
+            FinishTick();
+            foreach (var m in installed)
+                if (m.Apply(command)) return;
         }
 
         string ModesActStays(string kind)

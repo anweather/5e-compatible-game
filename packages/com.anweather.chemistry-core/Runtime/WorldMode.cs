@@ -2,8 +2,9 @@
 // installed on it once (World.Install), that the world calls at fixed places, in the order the modes were installed.
 // Every member does nothing until a mode overrides it, and overriding one is how a mode hears of it: its slot (its part
 // of the save, the casts checksum text and the dragon's start, each written where the world calls it), the events
-// (a map laid, a chunk reset by the dragon, a spell on one of its bodies, its bodies' steps) and the acts of a kind the
-// world doesn't know. A joiner's world takes the same modes, in the same order, through MadeFor. The Hold's PlayModes is
+// (a map laid, a chunk reset by the dragon, a spell on one of its bodies, its bodies' steps), the acts of a kind the
+// world doesn't know and its mode commands (WorldModeCommand.cs: the first mode whose Apply takes one has it). A joiner's
+// world takes the same modes, in the same order, through MadeFor. The Hold's PlayModes is
 // one; golf's GolfMode is another. The Hold's, its progress', the defense field's and the course's state was the world's
 // before it was PlayModes', so it keeps the places it had in the save and the checksums (SaveAt, TextAt: the save's
 // head, after the open world's fills, after the dragon; after the modes' slots, after the stands, before the hands, and
@@ -101,6 +102,8 @@ namespace Chem
         public virtual bool Apply(DefenseCommand command) => false;
 
         public virtual bool Apply(CourseCommand command) => false;
+
+        public virtual bool Apply(ModeCommand command) => false;
 
         public virtual SpellZone ZoneAgainst(SpellDef spell, int x, int y) => null;
 
