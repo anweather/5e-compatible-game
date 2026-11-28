@@ -50,6 +50,10 @@ public sealed class SoloPeers : IPeers
     {
     }
 
+    public void RequestMode(ModeCommand command)
+    {
+    }
+
     public void StampFound(string peer, ThingId thing)
     {
     }

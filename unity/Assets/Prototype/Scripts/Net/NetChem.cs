@@ -11,7 +11,7 @@ using UnityEngine;
 // the view's glue around it:
 //
 // - Every door the view calls (casts, prop effects, defense, combos, strikes, the room in NetChem.Room.cs, the dragon,
-//   the reset) asks or stamps on the session's channel for it.
+//   the world modes' commands, the reset) asks or stamps on the session's channel for it.
 // - A cast's From (where its caster stood, the centre of its shove) is the view's, so it travels beside the request;
 //   when the host takes the cast it tells everyone the tick it lands on (AnnounceCastRpc: the gesture early), and each
 //   machine shoves after that tick runs (SpellForces): the host the props, each player its own wizard.
@@ -39,6 +39,7 @@ public partial class NetChem : NetworkBehaviour
     LockstepChannel<ComboCommand> combos;
     LockstepChannel<DragonCommand> dragon;
     LockstepChannel<StrikeCommand> strikes;
+    LockstepChannel<ModeCommand> modes;
     readonly System.Diagnostics.Stopwatch budget = new();
     System.Func<bool> over;
 
@@ -145,6 +146,7 @@ public partial class NetChem : NetworkBehaviour
         session.Register(LockstepChannels.Course(LockstepChannels.PlayerName));
         strikes = session.Register(LockstepChannels.Strikes(LockstepChannels.PlayerName));
         room = session.Register(LockstepChannels.Room(LockstepChannels.PeerName));
+        modes = session.Register(ModeChannel.Of(LockstepChannels.PlayerName));
     }
 
     [Rpc(SendTo.Server)]
@@ -268,6 +270,8 @@ public partial class NetChem : NetworkBehaviour
     public void RequestCombo(ComboCommand command) => session?.Request(combos, command);
 
     public void RequestStrikeCommand(StrikeCommand command) => session?.Request(strikes, command);
+
+    public void RequestMode(ModeCommand command) => session?.Request(modes, command);
 
     public void SummonDragon()
     {

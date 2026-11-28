@@ -161,5 +161,6 @@ public class PeersTests
         public void StampEffect(EffectCommand effect) => Assert.Fail("not sent here");
         public void RequestDefense(DefenseCommand command) => Assert.Fail("not sent here");
         public void RequestStrikeCommand(StrikeCommand command) => Assert.Fail("not sent here");
+        public void RequestMode(ModeCommand command) => Assert.Fail("not sent here");
     }
 }
