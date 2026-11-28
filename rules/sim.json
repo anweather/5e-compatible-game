@@ -28,7 +28,12 @@
     "shelterWater": 8, "wallReach": 2, "wallTerrains": ["stone", "rock"],
     "scale": 1.5
   },
-  "golf": { "every": 1, "pushRoll": 5, "throwCarry": 3, "margin": 16, "levelRoll": 2, "turnTicks": 90, "cupReach": 1 },
+  "golf": { "every": 1, "pushRoll": 5, "throwCarry": 3, "margin": 16, "levelRoll": 2, "turnTicks": 90, "cupReach": 1, "power": 100, "rollSteps": 2, "holeSpeed": 6,
+    "clubs": {
+      "golf-driver": { "carry": 48, "roll": 16, "air": 4, "loft": 12 },
+      "golf-wedge": { "carry": 20, "roll": 2, "air": 2, "loft": 24 },
+      "golf-putter": { "carry": 0, "roll": 16, "air": 0, "loft": 0 }
+    } },
   "day": { "lengthMinutes": 24, "startHour": 9, "dawn": [5, 7], "dusk": [18, 20], "nightFreeze": 2, "fireLight": { "bright": 20, "dim": 20 } },
   "streaming": { "reach": 2, "keep": 3, "sight": 4, "know": 7, "settleTicks": 12, "lingerChunks": 16, "lingerTicks": 1800, "catchUpTicks": 720, "packTicks": 300, "packsPerTick": 2 },
   "weather": {
