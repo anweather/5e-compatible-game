@@ -24,15 +24,12 @@ don't change): `golf-driver`, `golf-wedge`, `golf-putter`, each with a name, a m
 ours, not the SRD's. Carried, dropped and thrown as any item is (`Carryable`, `NetItem`): the core never knows who holds
 what, so a shot names its club and the view sends only the club in hand.
 
-They'll lie by the course's tee, appended to `world/maps/valley/things.json` as a new chunk entry (3, 3), never
-inserted: the tee is (246, 240), so the clubs go at (243..245, 238), two cells north-west of it on the meadow
-(`{ "kind": "golf-driver", "cell": [51, 46] }`, then the wedge at [52, 46] and the putter at [53, 46]). **That append is
-the view job's, not this one's**: the nine (`world/maps/nine`) pins the valley and carries its things into its
-generated chunks, so the three rows change the nine's chunk goldens (`ChunkGenTests.TheChunkHashesAreTheGoldens`,
-`ScaleIslandTests.TheMiddleChunksAreTheNines`) and the valley's count (`ThingTests.TheValleysThingsLoadAndFitTheRules`:
-25 things to 28), and without prefabs `ThingSpawner` would only log "no prefab" for them. The view job adds them with
-their prefabs and moves those three goldens on purpose, in one commit. Until then a club comes from the rules alone
-(the Editor's spawn, a mod's `add_thing`, or a test).
+They lie on the **game house**'s rack by each map's spawn (`docs/design/game-house.md`; Andrew, 2026-11-28, which
+replaced the first plan of rows by the course's tee): the valley's `things.json`, chunk (4, 5), appended at [40..42, 14],
+six cells south of the spawn; the hills' `map.json` `"things"`; the Scale Island's are the valley's, through its bake.
+One of each; take one and put it back as any item. The valley's rows moved the nine's golden
+(`ChunkGenTests.NineGolden`, which `ScaleIslandTests.TheMiddleChunksAreTheNines` asserts too) and
+`ThingTests.TheValleysThingsLoadAndFitTheRules` (25 things to 28), in the commit that added them with their prefabs.
 
 A club's flight is golf's rules, `rules/sim.json` `golf.clubs.<item id>`, whole numbers in cells and ticks:
 
@@ -190,6 +187,62 @@ All golf's, in its slot (nothing in `World.Save.cs` or the casts checksum code c
   any spell" and its arc (`Flight`) is sized by `ThrowCarry`, not a club's carry; the players' balls and dropped holes
   aren't drawn at all yet.
 
+## The view (built 2026-11-28)
+
+Golf's view is its own folder and assembly, `Scripts/Golf/` (`Prototype.Golf`, above `Prototype.Modes`; nothing
+references it: the grid adds `GolfClubPlay` as a grid add-on and makes `GolfCourse` through `ChemGrid.GolfShow`). The
+game house is `Scripts/Games/` (`Prototype.Games`).
+
+### The button map
+
+While the local wizard holds a club (an item whose id is in `GolfClubs`), the shoulders are golf's, the same for all
+three clubs. `PlayerControls.ShouldersTaken` switches off the shoulder and mouse bindings of the hands (thrust, throw,
+sweep), the debug layout's cast, radial and next spell, the roll on LT and the throw on the right mouse button; golf
+reads the buttons with its own actions. Letting go of the club gives them back.
+
+| | pad | keys and mouse | what it does |
+|---|---|---|---|
+| Ball | RB | Q | puts your ball down a cell and a half ahead (a new card: 0 strokes), or picks it up when it lies within 3 cells and isn't moving or holed |
+| Shot | RT | left click | addresses the ball within 3 cells (yours, else the course's on its turn): aim with the camera, a line on the ground as far as the shot would go; press again and hold: the **shot meter** fills to full in 1.4 s (the metres it would go beside it); let go to hit |
+| Hole | hold LT | hold right click | a marker runs out ahead from 3 m at 35 m a second up to 150 m, its distance shown; let go to drop your hole there |
+| Back | LB | B | steps back from the ball, or stops the hole's marker |
+
+Walking more than 6 cells from an addressed ball steps back. G still throws the club (B / Circle on a pad) and E / X
+drops it. The hints (under the cast bar's place, `PadGlyphs` names the pad's buttons) and the Esc menu's Controls page
+say all this. Why this map: the triggers are the charged ones, as a cast's are, so the shot and the hole's distance
+are held on triggers; the bumpers are taps.
+
+### What it sends
+
+`GolfCommands` on the `"modes"` channel: online `IPeers.RequestMode` (`NetChem` registers `ModeChannel.Of` after the
+other channels, the same order on every peer; the host names the player), solo run on the grid's world between ticks
+(`World.ApplyMode`, held while a staged tick is under way). The heading is the camera's aim on the ground times 1000;
+the power is the meter's share of `golf.power`, at least 1.
+
+### Drawing
+
+- Every player's ball in its owner's colour (a hash of the name), on its club's arc while it carries (height =
+  `Loft` x 0.5 m x 4p(1 - p), p = 1 - `Carry` / `CarryFrom`), eased between ticks; a holed one sinks into its hole.
+- The course's ball on the same arc when a club hit it (the old throw's when a spell did).
+- Each dropped hole: a cup, a pole and a flag in its owner's colour. Every hole (the course's too) has a beam, a 60 m
+  additive column, faint within 12 m and full from 60 m, as wide as 0.8% of the camera's distance (1.2 m at 150 m), so
+  it reads as a few pixels out to the edge of view.
+- The HUD's line: the course's (it now says to take a club from the game house; a spell only nudges) when you're by
+  the course, and each player's strokes ("Ana: 3 strokes", "Bo: in, in 4"). The shot meter is drawn like the cast bar.
+- The club in hand: grip in the hand, head hanging a little ahead; addressing, its head down by the ball; charging,
+  swung back with the meter; a quick swing through after the shot. Only on the local screen: on others a club rides in
+  its holder's hand as any item does.
+
+### Seen working
+
+The `clubs` probe (`tools/probe.sh clubs`; the map is `unity/Temp/map`'s), on the valley, the rolling hills and the
+Scale Island: the house and its rack, the driver taken (shoulders golf's, the hints), a ball put down, addressed, the
+meter filled, a drive of 200 m or so for one stroke (past the old 64-cell cap), a hole dropped six cells on and putted
+in with the putter, then a new ball nudged by Gust of Wind without a stroke. On the hills the drive crossed the
+torus's east seam (the ball wraps: bodies step with `FoldX`/`FoldY`) into land that wasn't active when it was hit
+(its own reach made it so, through `ChunkPlanner.Plan`, which solo and the host both use; `OpenWorldPlanner` is used
+only in tests). `golf` and `cup` now check that a spell's nudge is no stroke.
+
 ## HORSE on it, later
 
 HORSE is a mode of its own (`HorseMode`, installed after golf), with its own slot (the order of play, the target and
@@ -210,8 +263,25 @@ Nothing in Sim needs to change for it.
 ## What it cost
 
 This job was also the proof that the mini-game split (D22) pays. The ledger, from `git diff --numstat` per commit and
-`tools/workers/gates.sh` timed per commit (`GATES_BASE=<commit>~1`, the Mac, 2026-11-28: build, format and the chosen
-tests; the Unity view's part comes with the view job).
+`tools/workers/gates.sh` timed per commit (`GATES_FILES` = the commit's files, the Mac, 2026-11-28: build, format and
+the chosen core tests; the Unity side, its compile, EditMode tests and probes, is the same on either tree).
+
+### In short (core and view)
+
+| | the core (the `golf-clubs` branch) | the view (this job, 10 commits) | together |
+|---|---|---|---|
+| golf's own folders | `Runtime/Golf/` and its tests | `Scripts/Golf/` (909 lines), `Scripts/Games/` (175) | |
+| code files outside them | 6 Sim (`TickBatch`, `WorldModeCommand`, `WorldMode`, `World.Bodies`, `Body`, `ChunkStreaming`: mode commands, a body's heading and steps, a moving body's reach), the kit | 9: `ItemBuilder`, `RuleIds`, `IPeers`, `SoloPeers`, `NetChem`, `PlayerControls`, `ItemHolder`, `ControlsMenu`, and Sim's `WorldThings` (a generic seam, its own commit) | 16, every one a recipe's place or a generic seam |
+| data outside | `rules/items.json`, `rules/sim.json` | the valley's `things.json`, three `map.json`s, the valley's `ground.json` | |
+| tests and probes outside | the kit, a rules golden | goldens and counts (`ChunkGenTests`, `ThingTests`, `NetworkIdTests`), assembly and add-on lists, `ProbeGolf`, `ProbeCup` | |
+| core gate a landing | 49 to 135 s for golf and the seams, 273 s for the rules | 71 to 101 s for the view's commits; 140 s for map data and the Sim seam | was ~206 s for every core change |
+
+The old way (`7bc9c814` and before): the same view files, but golf's command would have been Sim's and Lockstep's
+(`TickBatch.cs`, `LockstepChannels.cs`, `World.Play.cs`, a golf command), each landing the whole suite (~206 s), and
+the next mini-game would have added its own command, channel and `IPeers` member again; now a frisbee takes
+`ModeCommand`, `RequestMode`, `ShouldersTaken`, a heading, steps a tick and a ball's reach as they are.
+
+The core's commits are below ("Per commit"); the view's are under "The view's commits".
 
 ### Per commit
 
@@ -241,6 +311,73 @@ After the merge onto dev (047951fe) the golf gate is **49 s** (`GATES_FILES` = g
 in full, the rest the smoke; now 15 projects with Chem.Play.Dragon's).
 
 Nothing in Chem.Play (the Hold), the view (`Scripts/`), `world/` or any other project changed.
+
+### The view's commits
+
+Lines are + / − without `.meta` files. "Golf's own" is `Scripts/Golf/` (and, for the house, `Scripts/Games/`).
+
+| commit | where | files | + / − | core tests `modules.mjs choose` picked | gate |
+|---|---|---|---|---|---|
+| `feat(golf): the clubs' items and rack rows` | world/ (`valley/things.json`; the hills' `things.json`, gone two commits on) | 2 | 17 / 1 | world data: every project (15) in full | ~140 s (not timed: as the game house's) |
+| | Editor builder (`ItemBuilder.cs`: the clubs' shapes), `Plans/RuleIds.cs` (`ItemIds`) | 2 | 37 / 1 | | |
+| | tests: `ChunkGenTests` (the nine's golden), `ThingTests` (counts), `NetworkIdTests` (the prefabs' hashes) | 3 | 6 / 3 | | |
+| | `.gitignore` (undone two commits on) | 1 | 2 / 0 | | |
+| `feat(net): world modes' commands through IPeers` | World/ (`IPeers.cs`, `SoloPeers.cs`), Net/ (`NetChem.cs`) | 3 | 12 / 2 | Scripts/: Rules.Mcp.Tests in full, the rest the Unit smoke | 71 s |
+| | tests (`PeersTests`: the fake's member) | 1 | 1 / 0 | | |
+| `feat(golf): club buttons, shot meter, balls, holes` | **golf's own view** (`Scripts/Golf/`: `GolfClubPlay` and its Hud and Pose, `GolfCourse` and its Players, the asmdef) | 6 | 909 / 0 | the same as the last | **101 s** |
+| | Modes/ (`GolfCourse.cs` moved out to Golf/) | 1 | 0 / 153 | | |
+| | input (`Kit/PlayerControls.cs`: `ShouldersTaken`) | 1 | 24 / 2 | | |
+| | Player/ (`ItemHolder.cs`: its hint) and Shell/ (`ControlsMenu.cs`: four rows) | 2 | 7 / 2 | | |
+| | probes (`ProbeGolf`, `ProbeCup`: nudges; `ProbeScenarios`' text; the probes' asmdef) | 4 | 22 / 16 | | |
+| | tests (`GridAddOnTests`, `PeersTests`' assembly list, the tests' asmdef) | 3 | 4 / 3 | | |
+| `feat(games): the game house and its rack` | **the house's own view** (`Scripts/Games/`: `GameHouse`, the asmdef) | 2 | 175 / 0 | world data (`map.json`): every project in full | 140 s |
+| | world/ (three `map.json`s' `games` block) | 3 | 6 / 3 | | |
+| | tests (`GameHouseTests`; `GridAddOnTests`, `PeersTests`, the two asmdefs) | 5 | 53 / 3 | | |
+| | docs (`game-house.md`, the glossary) | 2 | 64 / 0 | | |
+| `test(probes): the clubs probe, on any map` | probes (`ProbeClubs`, `ProbeScenarios`) | 2 | 364 / 0 | Scripts/: Rules.Mcp.Tests, the smoke | as `feat(golf)`'s |
+| `feat(sim): a map's own things in its map.json` | **Sim** (`WorldThings.cs`) | 1 | 14 / 1 | runtime-sim: 14 projects in full, the smoke | 142 s |
+| | its tests (`ThingTests`) | 1 | 18 / 0 | | |
+| `fix(golf): the hills' rack lives in their map.json` | world/ (the hills' `map.json`), `.gitignore`, `ThingTests` | 3 | 16 / 3 | world data: every project | as `feat(golf): the clubs'` |
+| `style: golf's comments as names, drives past trees` | golf's view, the house, `ProbeClubs`, `ItemBuilder`, `GameHouseTests`; Sim (`WorldThings.cs`: a comment) | 8 | 9 / 22 | runtime-sim: as `feat(sim)` | as `feat(sim)` |
+| `fix(games): the valley's ground baked from its map.json` | world/ (the valley's `ground/ground.json`: its inputs hash; `map.json` is a bake input, `MapInputs`) | 1 | 1 / 1 | world data: every project | as the game house's |
+| `docs: the clubs' view, the game house, the ledger` | docs (`golf-clubs.md`, `game-house.md`, `minigames.md`, `ARCHITECTURE.md`, `Scripts/CLAUDE.md`) | 5 | this update | none | lint only |
+
+**Every file outside golf's own folders, and why:**
+
+- `ItemBuilder.cs`, `RuleIds.cs`: every item's prefab is built there and every rule id is named there (the
+  "Where new things go" recipe for a thing to carry); the clubs are items like any other.
+- `IPeers.cs`, `SoloPeers.cs`, `NetChem.cs`: the view's one door to the host has a member per kind of intent, and no
+  door carried a world mode's command. `RequestMode` is generic (a frisbee's throw takes it as it is), the channel
+  registered once beside the others.
+- `PlayerControls.cs`: the shoulders are bound there for the hands and the debug layout; a mode needs a way to take
+  them while it's in charge. `ShouldersTaken` is generic, as `OfferPad` (the Hold's offer) is for the d-pad.
+- `ItemHolder.cs`: its hint named the right mouse button for a throw, which a club takes for the hole.
+- `ControlsMenu.cs`: the controls page is one table.
+- `Modes/GolfCourse.cs`: moved out to `Scripts/Golf/`, nothing else in Modes changed.
+- `WorldThings.cs` (Sim): a generated map not baked whole keeps only `map.json` in git and its bake deletes
+  `things.json`, so the hills had no place for things; reading a map's own things from `map.json` is generic (any
+  such map, any thing). Its own commit, with its tests.
+- world/ (`things.json`, three `map.json`s, the valley's `ground.json`): the game house's place and its rack are map
+  data by design; the valley's `map.json` is an input of its baked ground, so its hash moved (Prototype > Bake Map
+  Data, the same ground).
+- The probes (`ProbeGolf`, `ProbeCup` changed meaning: a spell nudges), the tests that pin goldens, counts,
+  assemblies, add-ons and network prefabs, and the asmdefs that reference the two new assemblies.
+
+**On the old tree** (`7bc9c814` and before): the view's layout was already the layers' (`IPeers`, `GridAddOn`,
+`PlayerControls`, `Modes/GolfCourse.cs`, `NetChem`, `ControlsMenu`), so the view's own files would have been the
+same few, but in `Modes/` (no `Golf/` assembly: golf's view sat beside the Hold's and the dragon's, and a change to it
+recompiled `Prototype.Modes` and everything above it: Chat, Shell, the probes, the tests). What differs is the
+command: with golf in Sim, a shot needed its own `GolfShotCommand`, a list in `TickBatch.cs`, a channel in
+`LockstepChannels.cs` (the Lockstep module) and `World.Play.cs`'s apply, so `IPeers` would have grown a
+`RequestGolfShot` (and the next mini-game its own again), and every one of those core files ran the whole suite
+(about 206 s). The game house's rack on the hills would have needed the same `WorldThings` seam either way. Estimate:
+the same 20 or so view files, plus 4 core files (`TickBatch.cs`, `LockstepChannels.cs`, `World.Play.cs` and a golf
+command file) at 206 s each landing.
+
+The gates were timed with `GATES_FILES` set to each commit's files, on the Mac with the Editor open, before the
+ground's inputs were baked again: each run had that one failing test (`GroundPackWorldTests`), which doesn't change how
+long it takes. A gate run with its six test workers beside an open Editor took the Editor down once on this Mac
+(16 GB); `dotnet test core -m:1` alone didn't.
 
 ### Outside golf, its tests, the rules and the docs
 

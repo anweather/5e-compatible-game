@@ -38,17 +38,19 @@ the valley fill with clubs. If two players want the driver, there's one; more ro
 | map | `map.json` `games` | the rack's things |
 |---|---|---|
 | valley | `[297, 334]`, door north (6 cells south of the spawn, clear of the yard's trees) | `world/maps/valley/things.json`, chunk `[4, 5]`, appended: the driver, wedge and putter at `[40..42, 14]` |
-| hills-12x10 | `[6873, 5601]`, door east (7 cells west of the spawn on the main road, open to it) | `world/maps/hills-12x10/things.json` (new; the hills aren't baked whole, so nothing writes it, and `.gitignore` now lets it in), chunk `[107, 87]` |
+| hills-12x10 | `[6873, 5601]`, door east (7 cells west of the spawn on the main road, open to it) | its `map.json`'s `"things"`, chunk `[107, 87]`: the hills' folder is its bake's (only `map.json` is in git, and a bake deletes `things.json`), so `WorldThings.Load` reads a map's own things from `map.json` when there's no `things.json` (a generic seam, `feat(sim): a map's own things in its map.json`) |
 | scale-12x10 | `[2601, 3214]`, door north: the valley's moved with the nine (the valley's cells are 2304 east and 2880 south there, as the spawn is) | the valley's rows, carried by the nine into its chunks and written by the island's bake |
 
 **A new map** gets a game house by adding the `games` block to its `map.json` and its toys' rows to its things (a
-hand-made map's `things.json`; a generated map that pins the valley gets the valley's through its bake).
+hand-made map's `things.json`; a generated map not baked whole, its `map.json`'s `"things"`; a generated map that pins
+the valley gets the valley's through its bake).
 `GameHouseTests` (Unity EditMode) holds the valley's and the hills' racks to the three clubs, each house within 12
 cells of its spawn, and the island's to the valley's moved.
 
 The valley's three rows change the nine's chunk golden (`ChunkGenTests.NineGolden`, which `ScaleIslandTests` asserts
 too) and `ThingTests`' counts; a change to a `map.json` changes a generated map's input hash, so the hills and the
-island bake again once on each machine.
+island bake again once on each machine, and the valley's `map.json` is an input of its baked ground
+(`MapInputs`), so a change there means Prototype > Bake Map Data (the same ground; `ground.json`'s inputs hash moves).
 
 ## Not done
 

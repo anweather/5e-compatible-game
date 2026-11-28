@@ -123,7 +123,7 @@ commands), `WorldGolf.cs` (`world.Golf()`, `ApplyGolf`, `GolfWaiting`, `GolfMode
 player's ball and dropped holes: `docs/design/golf-clubs.md`. Its own project, not `Chem.Play`, so a golf change
 runs golf's tests and not the Hold's, and a Hold change doesn't run golf's. Its rule numbers stay in `sim.json`
 `golf` (`GolfParams`, read with the rules). Its tests are `Golf*.cs` in the Chemistry tests (`Chem.Play.Golf.Tests`).
-The view's half (`Scripts/Modes/GolfCourse.cs`, the probes) reads it through `world.Golf()` and draws through
+The view's half (`Scripts/Golf/GolfCourse.cs`, the probes) reads it through `world.Golf()` and draws through
 `ChemGrid.GolfShow` as before.
 
 Who installs it: the game's world makers (`ChemGrid.WithModes`), the playtest desk (`Playtest.Text`), the rules MCP
