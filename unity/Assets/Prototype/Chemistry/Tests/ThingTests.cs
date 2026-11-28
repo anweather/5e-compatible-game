@@ -37,6 +37,24 @@ namespace Chem.Tests
         }
 
         [Test]
+        public void AThingsFileComesBeforeTheMapJsons()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "things-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "map.json"), "{ 'things': [ { 'chunk': [1, 2], 'things': [ { 'kind': 'crate', 'cell': [3, 4] } ] } ] }".Replace('\'', '"'));
+                Assert.That(WorldThings.Load(dir).All.Select(t => (t.Kind, t.CellX, t.CellY)), Is.EqualTo(new[] { ("crate", 67, 132) }));
+                File.WriteAllText(Path.Combine(dir, WorldThings.FileName), "{ 'chunks': [] }".Replace('\'', '"'));
+                Assert.That(WorldThings.Load(dir).Count, Is.EqualTo(0));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
         public void IdsAreStableAcrossLoads()
         {
             var first = Valley.All.Select(t => (t.Id, t.Kind, t.CellX, t.CellY)).ToList();
