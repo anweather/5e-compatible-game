@@ -1,5 +1,6 @@
-// The ball in the cup (docs/design/world-acts.md): anyone places a ball and a cup with an act, any spell moves the ball,
-// players at the course take turns, and the ball going in raises the holed event.
+// The ball in the cup (docs/design/world-acts.md, docs/design/golf-clubs.md): anyone places a ball and a cup with an act,
+// any spell nudges the ball (not a stroke), players shooting at it with a club take turns, and the ball going in raises
+// the holed event.
 using System.Linq;
 using Chem.Mcp;
 using NUnit.Framework;
@@ -36,6 +37,8 @@ namespace Chem.Tests
 
         static void Stand(World w, string player, int x, int y) => w.ApplyStrike(StrikeCommand.Stand(player, x, y, 10));
 
+        static void Putt(World w, string player) => w.ApplyMode(GolfCommands.Hit(player, "golf-putter", w.Golf().X, w.Golf().Y, 1, 0, 25));
+
         [Test]
         public void ABallAndACupMakeARoundInAnEmptyWorld()
         {
@@ -65,7 +68,7 @@ namespace Chem.Tests
                 var w = Round();
                 w.Cast(spell, 20, 20, 1);
                 Run(w, 40);
-                Assert.That(w.Golf().Strokes, Is.EqualTo(1), spell);
+                Assert.That(w.Golf().Strokes, Is.Zero, spell + ": a nudge, not a stroke");
                 return w.Golf().X - 20;
             }
             int bolt = Far("fire-bolt"), ball = Far("fireball");
@@ -124,17 +127,20 @@ namespace Chem.Tests
             var w = Round();
             Stand(w, Ana, 19, 20);
             Stand(w, Bo, 19, 21);
-            w.Cast(new CastCommand("gust-of-wind", 19, 20, 1, by: Ana));
+            Putt(w, Ana);
             Run(w, 12);
             int at = w.Golf().X;
             Assert.That(w.GolfWaiting(w.Golf()));
-            w.Cast(new CastCommand("gust-of-wind", at - 1, 20, 1, by: Ana));
+            Putt(w, Ana);
             Run(w, 12);
             Assert.That((w.Golf().X, w.Golf().Strokes), Is.EqualTo((at, 1)), "not twice running");
             Assert.That(w.Log.Any(l => l.Text.Contains("someone else's shot")));
-            w.Cast(new CastCommand("gust-of-wind", at - 1, 20, 1, by: Bo));
+            Putt(w, Bo);
             Run(w, 12);
             Assert.That(w.Golf().Strokes, Is.EqualTo(2), "the other player's shot");
+            w.Cast(new CastCommand("gust-of-wind", w.Golf().X - 1, 20, 1, by: Bo));
+            Run(w, 12);
+            Assert.That(w.Golf().Strokes, Is.EqualTo(2), "a spell's nudge takes no turn and is no stroke");
         }
 
         [Test]
@@ -143,9 +149,9 @@ namespace Chem.Tests
             var w = Round();
             Stand(w, Ana, 19, 20);
             Stand(w, Bo, 60, 60);
-            w.Cast(new CastCommand("fire-bolt", 20, 20, 1, by: Ana));
+            Putt(w, Ana);
             Run(w, 12);
-            w.Cast(new CastCommand("fire-bolt", w.Golf().X, 20, 1, by: Ana));
+            Putt(w, Ana);
             Assert.That(w.Golf().Strokes, Is.EqualTo(2));
         }
 
@@ -155,9 +161,9 @@ namespace Chem.Tests
             var w = Round();
             Stand(w, Ana, 19, 20);
             Stand(w, Bo, 19, 21);
-            w.Cast(new CastCommand("fire-bolt", 20, 20, 1, by: Ana));
+            Putt(w, Ana);
             Run(w, w.Rules.Sim.Golf.TurnTicks + 1);
-            w.Cast(new CastCommand("fire-bolt", w.Golf().X, 20, 1, by: Ana));
+            Putt(w, Ana);
             Assert.That(w.Golf().Strokes, Is.EqualTo(2));
         }
 
@@ -169,7 +175,7 @@ namespace Chem.Tests
             foreach (var w in new[] { a, b })
             {
                 Stand(w, Ana, 19, 20);
-                w.Cast(new CastCommand("fire-bolt", 20, 20, 1, by: Ana));
+                Putt(w, Ana);
                 Run(w, 2);
             }
             Assert.That(b.CastHash(), Is.EqualTo(a.CastHash()));

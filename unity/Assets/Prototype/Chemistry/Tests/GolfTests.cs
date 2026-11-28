@@ -1,4 +1,4 @@
-// Spell golf (docs/BACKLOG.md 24; GolfMode.cs, D22): the ball, the strokes and the course in world/golf.json.
+// Spell golf (docs/BACKLOG.md 24; GolfMode.cs, D22): the ball, spells' nudges, the penalties and the course in world/golf.json.
 using System;
 using System.Linq;
 using NUnit.Framework;
@@ -37,17 +37,18 @@ namespace Chem.Tests
         }
 
         [Test]
-        public void ATeeShotAPenaltyACarryOverThePondAndHoledInSix()
+        public void NudgesAPenaltyACarryOverThePondAndHoledOnThePenaltyAlone()
         {
             var w = Strip();
-            Assert.That(Stroke(w, "gust-of-wind", 2, 5), Is.EqualTo((14, 5)), "the tee shot rolls over the rise");
+            Assert.That(Stroke(w, "gust-of-wind", 2, 5), Is.EqualTo((14, 5)), "the nudge off the tee rolls over the rise");
+            Assert.That(w.Golf().Strokes, Is.Zero, "a spell's nudge isn't a stroke");
             Assert.That(Stroke(w, "gust-of-wind", 12, 5), Is.EqualTo((4, 5)), "into the pond: back on the tee");
-            Assert.That(w.Golf().Strokes, Is.EqualTo(3), "a stroke's penalty");
+            Assert.That(w.Golf().Strokes, Is.EqualTo(1), "a stroke's penalty all the same");
             Assert.That(Stroke(w, "gust-of-wind", 2, 5), Is.EqualTo((14, 5)));
             Assert.That(Stroke(w, "mold-earth-heap", 14, 5), Is.EqualTo((22, 5)), "Raise Earth throws it over the pond");
             Assert.That(Stroke(w, "gust-of-wind", 20, 5), Is.EqualTo((30, 5)));
-            Assert.That(w.Golf().Holed && w.Log.Any(l => l.Text == "Holed in 6!"));
-            Assert.That($"{GolfMode.Of(w).Text()} {GolfMode.Of(w).Hash()} {w.CellHash()} {w.RngState}", Is.EqualTo("|g30:5:6:1:1:0:0:8 afbde760 4fbe03ad 3"), "the golden");
+            Assert.That(w.Golf().Holed && w.Log.Any(l => l.Text == "Holed in one!"), "the penalty is its one stroke");
+            Assert.That($"{GolfMode.Of(w).Text()} {GolfMode.Of(w).Hash()} {w.CellHash()} {w.RngState}", Is.EqualTo("|g30:5:1:1:1:0:0:8 4cc03d1 4fbe03ad 3"), "the golden");
         }
 
         [Test]
@@ -78,7 +79,7 @@ namespace Chem.Tests
             Assert.That(w.Log.Any(l => l.Text == "The ball bounces back off the rock"));
             Assert.That(w.Golf().X, Is.LessThan(6), "back the way it came");
             Assert.That(w.Log.Any(l => l.Text.StartsWith("The ball is out of bounds", StringComparison.Ordinal)));
-            Assert.That((w.Golf().X, w.Golf().Y, w.Golf().Strokes), Is.EqualTo((4, 5, 2)));
+            Assert.That((w.Golf().X, w.Golf().Y, w.Golf().Strokes), Is.EqualTo((4, 5, 1)), "the penalty; the gust was a nudge");
 
             var hill = GolfMode.Install(new World(R, 30, 10, 3, "dirt"));
             for (int x = 13; x < 30; x++) hill.At(x, 5).Height = x == 13 ? -1 : -2;

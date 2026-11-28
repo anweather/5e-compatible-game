@@ -1,5 +1,5 @@
-// Golf in lockstep (D4, D22): a golf turn and the late joiners of a host playing golf replay the host's past, on the
-// lockstep kit (LockstepKit.cs). Were LateJoinTests' until golf was a mode of its own; each world a run builds plays
+// Golf in lockstep (D4, D22): a golf turn, the late joiners of a host playing golf and joiners in the middle of a club's
+// shot replay the host's past, on the lockstep kit (LockstepKit.cs). Were LateJoinTests' until golf was a mode of its own; each world a run builds plays
 // golf (GolfMode.Install), the joiners' too.
 using System;
 using System.Linq;
@@ -26,12 +26,20 @@ namespace Chem.Tests
             {
                 if (t == 2) s.Strikes.Add(StrikeCommand.Stand("p0", 8, 10, 12));
                 if (t == 3) s.Strikes.Add(StrikeCommand.Stand("p1", 60, 60, 12));
-                if (t == 4 || t == 20 || t == 70) s.Casts.Add(new CastCommand("gust-of-wind", w.Golf().X - 2, w.Golf().Y, 1, by: "p0"));
+                if (t == 4 || t == 20 || t == 70) s.Modes.Add(GolfCommands.Hit("p0", "golf-putter", w.Golf().X, w.Golf().Y, 1, 0, 25));
+                if (t == 40) s.Casts.Add(new CastCommand("gust-of-wind", w.Golf().X - 2, w.Golf().Y, 1, by: "p0"));
                 if (t >= 10 && t <= 26 && t % 4 == 2) s.Strikes.Add(StrikeCommand.Stand("p1", 20 + t / 4, 14, 12));
                 if (t == 29) s.Strikes.Add(StrikeCommand.Stand("p1", 60, 60, 12));
             });
-            Assert.That(host.World.Golf().Strokes, Is.EqualTo(2), "the second stroke waits for p1's shot; the third goes");
+            Assert.That(host.World.Golf().Strokes, Is.EqualTo(2), "the second shot waits for p1's; the third goes; the gust is a nudge");
             AssertJoinersMatch(host, build, new[] { 30, 90, 120 });
+        }
+
+        static void Golf(int t, World w, Stamp s)
+        {
+            if (!w.Golf().InPlay) return;
+            if (t % 37 == 0) s.Modes.Add(GolfCommands.Hit("p" + (t / 37 % 3 == 0 ? 1 : 0), "golf-putter", w.Golf().X, w.Golf().Y, 1, 0, 40));
+            if (t % 53 == 0) s.Casts.Add(new CastCommand("gust-of-wind", w.Golf().X - 2, w.Golf().Y, 1, by: "p0"));
         }
 
         static Action<int, World, Stamp> Walks(int seed)
@@ -45,7 +53,7 @@ namespace Chem.Tests
                 if (t == 1) s.Mods = Mod("steps", BoltsAndMeteors);
                 if (t == 150 || t == 300) s.Mods = Array.Empty<ActiveMod>();
                 if (t == 220) s.Mods = Mod("showers", Showers);
-                if (t % 37 == 0 && w.Golf().InPlay) s.Casts.Add(new CastCommand("gust-of-wind", w.Golf().X - 2, w.Golf().Y, 1, by: "p" + (t / 37 % 3 == 0 ? 1 : 0)));
+                Golf(t, w, s);
                 if (t % 90 == 45) s.Casts.Add(new CastCommand("fireball", at[1].Item1 + 6, at[1].Item2, 1, by: "p1"));
                 for (int p = 0; p < 2; p++)
                 {
@@ -95,6 +103,34 @@ namespace Chem.Tests
         }
 
         [Test]
+        public void JoinersMidFlightReplayTheHostsShots()
+        {
+            Func<World> build = () =>
+            {
+                var w = GolfMode.Install(Meadow(R));
+                w.ApplyGolf(new GolfCommand(10, 10, 30, 10));
+                w.KeepStart();
+                return w;
+            };
+            var at = new[] { 5, 9, 14, 30 };
+            var host = Host(build, 60, (t, w, s) =>
+            {
+                if (t == 2) s.Modes.Add(GolfCommands.PlaceBall("p0", 8, 40));
+                if (t == 3) s.Modes.Add(GolfCommands.PlaceBall("p1", 8, 50));
+                if (t == 4) s.Modes.Add(GolfCommands.Hit("p0", "golf-driver", 8, 40, 4, -1, 60));
+                if (t == 6) s.Modes.Add(GolfCommands.DropHole("p1", 40, 50));
+                if (t == 8) s.Modes.Add(GolfCommands.Hit("p1", "golf-wedge", 8, 50, 1, 0, 100));
+                if (t == 10) s.Casts.Add(new CastCommand("gust-of-wind", w.Golf().BallOf("p1").X - 2, 50, 1, by: "p0"));
+                if (t == 12) s.Modes.Add(GolfCommands.Hit("p0", "golf-putter", 10, 10, 1, 0, 60));
+            }, at);
+            var g = host.World.Golf();
+            Assert.That((g.BallOf("p0").Strokes, g.BallOf("p1").Strokes, g.Strokes), Is.EqualTo((1, 1, 1)), "two players' shots and one at the course's ball; the gust isn't one");
+            AssertJoinersMatch(host, build, new[] { 3, 5, 7, 9, 11, 14, 30, 60 });
+            var golfing = GolfMode.Install(Meadow(R));
+            foreach (var found in Replayed(at, t => SnapshotDifference(host, host.Snapshots[t], new FillSource("grass"), null, golfing))) Assert.That(found, Is.Null);
+        }
+
+        [Test]
         public void AJoinerFromASnapshotOfARoundTakesItsModesBeforeTheCheck()
         {
             Func<World> build = () =>
@@ -108,7 +144,7 @@ namespace Chem.Tests
             var host = Host(build, 140, (t, w, s) =>
             {
                 if (t == 2) s.Strikes.Add(StrikeCommand.Stand("p0", 8, 10, 12));
-                if (t == 4 || t == 50) s.Casts.Add(new CastCommand("gust-of-wind", w.Golf().X - 2, w.Golf().Y, 1));
+                if (t == 4 || t == 50) s.Modes.Add(GolfCommands.Hit("p0", "golf-putter", w.Golf().X, w.Golf().Y, 1, 0, 25));
                 if (t == 60) s.Dragon = true;
             }, at);
             Assert.That(host.World.Golf().Strokes, Is.GreaterThan(0));
