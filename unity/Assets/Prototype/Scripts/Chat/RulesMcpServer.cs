@@ -90,7 +90,7 @@ public class RulesMcpServer : MonoBehaviour
         string version = Application.version;
         rpc ??= Task.Run(() =>
         {
-            var made = new McpRpc(new RulesTools(new Workbench(folders) { Desk = desk, WorldDesk = desk, Modes = DragonMode.Install, Here = at, Applied = ChatTelemetry.Patched, SaveRefused = GameChat.SaveRefusal }), "spell-chemistry-valley", version);
+            var made = new McpRpc(new RulesTools(new Workbench(folders) { Desk = desk, WorldDesk = desk, Modes = Chem.DragonMode.Install, Here = at, Applied = ChatTelemetry.Patched, SaveRefused = GameChat.SaveRefusal }), "spell-chemistry-valley", version);
             made.Called = McpLog.Write;
             return made;
         });
