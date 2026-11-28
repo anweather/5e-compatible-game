@@ -248,9 +248,9 @@ namespace Chem.Tests
                 path.Add($"{ball.X},{ball.Y}");
             }
             Assert.That($"{string.Join(" ", path)} | {GolfMode.Of(w).Text()} {GolfMode.Of(w).Hash()} {w.CellHash()} {w.RngState}",
-                Is.EqualTo("14,11 18,12 22,12 26,13 30,14 34,15 38,16 42,16 46,17 48,18 50,18 52,18 54,19 56,19 58,20 60,20 | " +
-                    "|g10:10:0:0:-1:0:0:0:10:10:10:10::0:7|bp0:60:20:1:0:0:16:5:1:0:38:1:0:10:10:golf-driver ba0d103c fba303c5 3"),
-                "the golden: four cells a tick on its line for 38 in the air, two a tick for 12 on the ground");
+                Is.EqualTo("14,11 18,12 22,12 26,13 30,14 34,15 38,16 42,16 46,17 48,18 50,18 52,18 54,19 56,19 58,20 59,20 | " +
+                    "|g10:10:0:0:-1:0:0:0:10:10:10:10::0:7|bp0:59:20:1:0:0:16:5:1:-1:37:1:0:10:10:golf-driver 2842a935 fba303c5 3"),
+                "the golden: 38 cells' carry is 37 steps of its five-by-one line, four a tick; 12 cells' roll is 12 steps, two a tick");
         }
 
         sealed class Blank : IChunkSource

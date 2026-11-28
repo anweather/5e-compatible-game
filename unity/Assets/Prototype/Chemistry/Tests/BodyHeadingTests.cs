@@ -51,7 +51,7 @@ namespace Chem.Tests
             t.Ball.Launch(2, -1, 6, 0);
             Assert.That((t.Ball.Dir, t.Ball.CarryFrom), Is.EqualTo((1, 0)), "east is its nearest of the four");
             for (int i = 0; i < 10; i++) w.Step();
-            Assert.That(t.Path, Is.EqualTo(new[] { (11, 19), (12, 19), (13, 18), (14, 18), (15, 17), (16, 17) }), "two east to one north");
+            Assert.That(t.Path, Is.EqualTo(new[] { (11, 19), (12, 19), (13, 18), (14, 18), (15, 17) }), "two east to one north: six cells' distance is five of the line's steps");
             Assert.That(t.Stops, Is.EqualTo(1));
         }
 
@@ -78,14 +78,29 @@ namespace Chem.Tests
             t.Ball.Launch(1, 1, 6, 0);
             for (int i = 0; i < 12; i++) w.Step();
             Assert.That(t.Path[0], Is.EqualTo((11, 21)), "diagonal, south-east");
-            Assert.That((t.Ball.X, t.Ball.Y), Is.EqualTo((7, 17)), "off the rock at its second cell, back north-west the rest");
+            Assert.That((t.Ball.X, t.Ball.Y), Is.EqualTo((9, 19)), "six cells' distance is four diagonal steps: off the rock at its second, back north-west the rest");
             Assert.That((t.Ball.Hx, t.Ball.Hy), Is.EqualTo((-1, -1)));
 
             var (hill, h) = Field();
             for (int y = 0; y < 40; y++) hill.At(14, y).Height = -2;
-            h.Ball.Launch(1, 1, 3, 0);
+            h.Ball.Launch(1, 1, 4, 0);
             for (int i = 0; i < 12; i++) hill.Step();
             Assert.That((h.Ball.X, h.Ball.Y, h.Ball.OnHeading), Is.EqualTo((14, 23, false)), "spent at (13, 23), it ran east into the dip without its heading");
+        }
+
+        [Test]
+        public void ADiagonalGoesAsFarAsAStraightLineInMetres()
+        {
+            Assert.That(Body.StepsFor(10, 1, 0), Is.EqualTo(10));
+            Assert.That(Body.StepsFor(10, 1, 1), Is.EqualTo(7), "7 diagonal steps are 9.9 cells");
+            Assert.That(Body.StepsFor(10, 2, -1), Is.EqualTo(9), "9 steps of two-by-one are 10.06 cells");
+            Assert.That(Body.StepsFor(120, 1000, 999), Is.EqualTo(85));
+            Assert.That(Body.StepsFor(1, 1, 1), Is.EqualTo(1), "a cell's roll is never none");
+            Assert.That(Body.StepsFor(0, 1, 1), Is.Zero);
+            var (w, t) = Field();
+            t.Ball.Launch(-1, -1, 10, 0);
+            for (int i = 0; i < 12; i++) w.Step();
+            Assert.That((t.Ball.X, t.Ball.Y), Is.EqualTo((3, 13)));
         }
 
         [Test]

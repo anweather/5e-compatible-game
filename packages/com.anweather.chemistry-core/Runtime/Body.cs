@@ -4,7 +4,10 @@
 // saves it in its slot and answers its events; World.Bodies.cs steps it. A body launched on a heading (Hx, Hy: any
 // whole-number way, docs/design/golf-clubs.md) keeps to that line's cells, 8 ways, Err saying where it is between them
 // (Bresenham), its Dir the nearest of the four; one launched on a Dir has no heading and steps as bodies always did.
-// CarryFrom is the carry it was launched with, so a view can tell how far through its flight it is.
+// A heading's roll and carry are given in cells of straight-line distance (metres over the cell's 1.5) and paid in the
+// line's steps, so a diagonal goes as far as a straight shot: steps = round(cells × the longer side / the heading's
+// length), whole numbers only (an integer square root, then rounded). CarryFrom is the carry it was launched with, in steps,
+// so a view can tell how far through its flight it is.
 namespace Chem
 {
     public sealed class Body
@@ -33,9 +36,31 @@ namespace Chem
             hx = System.Math.Max(-MostHeading, System.Math.Min(MostHeading, hx));
             hy = System.Math.Max(-MostHeading, System.Math.Min(MostHeading, hy));
             if (hx == 0 && hy == 0) throw new System.ArgumentException("a heading needs a way to go");
-            Launch(DirOf(hx, hy), roll, carry);
+            Launch(DirOf(hx, hy), StepsFor(roll, hx, hy), StepsFor(carry, hx, hy));
             Hx = hx;
             Hy = hy;
+        }
+
+        public static int StepsFor(int cells, int hx, int hy)
+        {
+            if (cells <= 0 || (hx == 0 && hy == 0)) return cells;
+            long major = System.Math.Max(System.Math.Abs(hx), System.Math.Abs(hy)), length2 = (long)hx * hx + (long)hy * hy;
+            long twice = 4L * cells * cells * major * major;
+            long steps = Root(twice / 4 / length2);
+            while ((2 * steps + 1) * (2 * steps + 1) * length2 <= twice) steps++;
+            return (int)System.Math.Max(1, steps);
+        }
+
+        static long Root(long n)
+        {
+            if (n < 2) return n;
+            long r = n, next = (r + 1) / 2;
+            while (next < r)
+            {
+                r = next;
+                next = (r + n / r) / 2;
+            }
+            return r;
         }
 
         public static int DirOf(int hx, int hy)
