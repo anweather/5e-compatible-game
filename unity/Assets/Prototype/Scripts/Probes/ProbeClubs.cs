@@ -12,7 +12,7 @@ using UnityEngine;
 // its hints, the meter mid-charge, the ball in flight, the dropped hole's beam from far off.
 public class ClubsProbe : ProbeScenario
 {
-    const int FarCells = 64, LeastDrive = 90, MostDrive = 190, PuttCells = 6, MostPutts = 6, Headings = 24;
+    const int FarCells = 64, LeastDrive = 90, MostDrive = 190, StopsBy = 150, PuttCells = 6, MostPutts = 6, Headings = 24;
     const float FlightSeconds = 25f, TeeOut = 6f;
 
     GolfClubPlay play;
@@ -173,13 +173,8 @@ public class ClubsProbe : ProbeScenario
         wizard.transform.rotation = Quaternion.LookRotation(aim);
     }
 
-    // A heading out from the house with nothing in the way (a ball turns back off rock and walls, in the air too) and dry,
-    // open ground from LeastDrive to MostDrive cells, so the full drive (120 cells' carry and 20's roll) lands and stops on it.
-    // A heading out from the house, teed TeeOut cells out on that side so the drive never crosses the shed.
     (int hx, int hy)? DriveWay(Vector3 shed) => DriveWay(shed, true) ?? DriveWay(shed, false);
 
-    // Strict: every cell known and no trees where it lands. Not: land not active yet (its own reach makes it active as
-    // the ball flies) is taken as it comes.
     (int hx, int hy)? DriveWay(Vector3 shed, bool strict)
     {
         for (int k = 0; k < Headings; k++)
@@ -207,13 +202,17 @@ public class ClubsProbe : ProbeScenario
                 if (strict) return false;
                 continue;
             }
-            if (Stops(cell, d >= LeastDrive || d <= 4, strict)) return Not(strict, $"{cell.T} {d}");
+            if (Stops(cell, d, strict)) return Not(strict, $"{cell.T} {d}");
         }
         return true;
     }
 
-    bool Stops(Cell cell, bool landing, bool strict) =>
-        World.IsBlocking(cell) || (landing && (World.InWater(cell) || (strict && cell.T == TerrainIds.Tree)));
+    bool Stops(Cell cell, int d, bool strict)
+    {
+        bool landing = d >= LeastDrive || d <= 4;
+        if (d > StopsBy) return World.InWater(cell);
+        return World.IsBlocking(cell) || (landing && (World.InWater(cell) || (strict && cell.T == TerrainIds.Tree)));
+    }
 
     bool Not(bool strict, string why)
     {
@@ -229,7 +228,6 @@ public class ClubsProbe : ProbeScenario
 
     GolfHole hole;
 
-    // The flattest open cell PuttCells from the ball, so the putt isn't up a hill the putter can't climb.
     (int x, int y)? HoleSpot()
     {
         (int x, int y)? best = null;

@@ -102,8 +102,6 @@ namespace Chem
     {
         public const string FileName = "things.json";
 
-        // A map whose folder is its bake's (a generated map not baked whole, the hills) has no things.json of its own in
-        // git; its map.json may list its things here instead, in things.json's "chunks" form, read when there's no file.
         public const string MapThings = "things";
 
         static readonly IReadOnlyList<ThingSpawn> NoThings = Array.Empty<ThingSpawn>();

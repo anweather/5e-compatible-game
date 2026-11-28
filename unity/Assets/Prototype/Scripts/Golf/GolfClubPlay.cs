@@ -55,8 +55,6 @@ public partial class GolfClubPlay : MonoBehaviour
 
     public int Sent { get; private set; }
 
-    // A probe's or the playtest bot's hands: an aim on the ground instead of the camera's, and the shot and hole
-    // buttons held as if pressed.
     public Vector3? AimAt { get; set; }
 
     public bool ShotHeld { get; set; }
@@ -212,7 +210,6 @@ public partial class GolfClubPlay : MonoBehaviour
         Send(GolfCommands.PlaceBall(Player, ahead.x, ahead.y));
     }
 
-    // The ball to address: your own within reach and at rest, else the course's on its turn.
     (int x, int y)? BallToAddress()
     {
         var g = World.Golf();
@@ -256,7 +253,6 @@ public partial class GolfClubPlay : MonoBehaviour
 
     public int Power => Mathf.Clamp(Mathf.RoundToInt(Meter * (Clubs?.Power ?? 100)), 1, Clubs?.Power ?? 100);
 
-    // The heading sent: the aim's way on the ground in cells (x east, y south), scaled to whole numbers.
     public (int hx, int hy) Heading
     {
         get
@@ -274,7 +270,6 @@ public partial class GolfClubPlay : MonoBehaviour
         Now = Stance.Free;
     }
 
-    // The metres a shot at this power goes along the ground (carry and roll, straight-line cells of 1.5 m).
     public float MetresAt(int power)
     {
         if (Club == null || Clubs == null) return 0f;

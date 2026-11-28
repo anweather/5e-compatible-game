@@ -112,7 +112,6 @@ public partial class GolfCourse
         }
     }
 
-    // A hole's beam: an additive column over it, its alpha and width set each frame by how far the camera is.
     sealed class Beam
     {
         readonly Transform column;

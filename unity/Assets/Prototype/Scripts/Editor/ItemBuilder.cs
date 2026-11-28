@@ -109,7 +109,6 @@ public static class ItemBuilder
 
     const float ShaftWidth = 0.025f, ShaftHalf = 0.5f;
 
-    // A metre-long shaft with a grip and a head (its size in metres) at the foot, the head a little ahead of the shaft.
     static GameObject Club(string look, Vector3 head, Color headColour)
     {
         var shaft = Solid(PrimitiveType.Cylinder, new Vector3(ShaftWidth, ShaftHalf, ShaftWidth));

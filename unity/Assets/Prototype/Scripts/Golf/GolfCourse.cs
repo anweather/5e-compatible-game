@@ -98,7 +98,6 @@ public partial class GolfCourse : MonoBehaviour
 
     Vector3 BallSpot(GolfBall b, int x, int y) => Ground(x, y) + Vector3.up * (BallSize / 2f + Height(b));
 
-    // How high a ball is over its cell: a club's arc for a club-hit ball in the air, the old throw's for a nudged one.
     float Height(GolfBall b)
     {
         var body = b.Body;

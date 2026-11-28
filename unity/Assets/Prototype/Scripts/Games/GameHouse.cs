@@ -46,7 +46,6 @@ public class GameHouse : MonoBehaviour
         return new File { house = new[] { (int)at[0], (int)at[1] }, door = (string)games["door"] ?? "north" };
     }
 
-    // The cells under the shed: Wide across its door, Deep from the door back, round its middle cell.
     public static bool Covers(File file, int x, int y)
     {
         bool across = file.door == "north" || file.door == "south";

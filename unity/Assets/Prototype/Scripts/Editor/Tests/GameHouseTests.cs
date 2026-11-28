@@ -4,7 +4,7 @@ using Chem;
 using NUnit.Framework;
 
 // The game house's data (docs/design/game-house.md): each map whose map.json places one has golf's three clubs lying on the
-// house's cells in its things (the valley's and the hills' own things.json; the Scale Island's come from the valley's
+// house's cells in its things (the valley's things.json and the hills' map.json "things"; the Scale Island's come from the valley's
 // through the bake, so its house is the valley's moved as the nine is), and the house stands near the map's spawn.
 public class GameHouseTests
 {
