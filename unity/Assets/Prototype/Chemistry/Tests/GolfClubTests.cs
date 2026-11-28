@@ -20,7 +20,7 @@ namespace Chem.Tests
             for (int i = 0; i < ticks; i++) w.Step();
         }
 
-        static World Fairway(int width = 120)
+        static World Fairway(int width = 320)
         {
             var w = GolfMode.Install(new World(R, width, 24, 3, "dirt"));
             w.ApplyMode(GolfCommands.PlaceBall(Ana, 10, 10));
@@ -45,7 +45,7 @@ namespace Chem.Tests
             foreach (var c in clubs.All) Assert.That(R.Items.ContainsKey(c.Id), c.Id);
             Assert.That((clubs.Power, clubs.RollSteps, clubs.HoleSpeed), Is.EqualTo((100, 2, 6)));
             var d = clubs.Club(Driver);
-            Assert.That((d.Carry, d.Roll, d.Air, d.Loft), Is.EqualTo((48, 16, 4, 12)));
+            Assert.That((d.Carry, d.Roll, d.Air, d.Loft), Is.EqualTo((120, 20, 4, 16)), "180 m in the air and 30 m on");
             Assert.That(clubs.Club("pick"), Is.Null, "an item that isn't a club");
         }
 
@@ -55,12 +55,12 @@ namespace Chem.Tests
             var w = Fairway();
             var ball = BallOf(w, Ana);
             w.ApplyMode(GolfCommands.Hit(Ana, Driver, 10, 10, 1, 0, 100));
-            Run(w, 6);
-            Assert.That((ball.X, ball.Body.Carry, ball.Body.CarryFrom), Is.EqualTo((34, 24, 48)), "four cells a tick in the air, half way");
-            Run(w, 6);
-            Assert.That((ball.X, ball.Body.Carry, ball.Body.Roll), Is.EqualTo((58, 0, 16)), "down at 48 cells, 16 to roll");
-            Run(w, 8);
-            Assert.That((ball.X, ball.Moving, ball.Strokes), Is.EqualTo((74, false, 1)), "two cells a tick along the ground");
+            Run(w, 15);
+            Assert.That((ball.X, ball.Body.Carry, ball.Body.CarryFrom), Is.EqualTo((70, 60, 120)), "four cells a tick in the air, half way");
+            Run(w, 15);
+            Assert.That((ball.X, ball.Body.Carry, ball.Body.Roll), Is.EqualTo((130, 0, 20)), "down at 120 cells (180 m), 20 to roll");
+            Run(w, 10);
+            Assert.That((ball.X, ball.Moving, ball.Strokes), Is.EqualTo((150, false, 1)), "two cells a tick along the ground: 210 m, past the old 64-cell cap");
 
             var wedge = Fairway();
             Assert.That(Shoot(wedge, Wedge).X, Is.EqualTo(32), "20 in the air, 2 on the ground");
@@ -89,10 +89,10 @@ namespace Chem.Tests
         [Test]
         public void ASlopeChangesTheRollButNotTheCarry()
         {
-            var down = Shoot(Hills(x => Bump(x) - Math.Max(0, Math.Min(10, x - 59))), Driver);
-            var up = Shoot(Hills(x => Bump(x) + Math.Max(0, Math.Min(10, x - 59))), Driver);
-            Assert.That(down.X, Is.EqualTo(84), "over the bump by the tee, down at 58, and the ten steps down pay back each cell they cost");
-            Assert.That(up.X, Is.EqualTo(58), "uphill it stops on the slope and runs back down to where it landed");
+            var down = Shoot(Hills(x => Bump(x) - Math.Max(0, Math.Min(10, x - 131))), Driver, ticks: 60);
+            var up = Shoot(Hills(x => Bump(x) + Math.Max(0, Math.Min(10, x - 131))), Driver, ticks: 60);
+            Assert.That(down.X, Is.EqualTo(160), "over the bump by the tee, down at 130, and the ten steps down pay back each cell they cost");
+            Assert.That(up.X, Is.EqualTo(130), "uphill it stops on the slope and runs back down to where it landed");
 
             var putt = Shoot(Hills(x => Math.Max(0, x - 14)), Putter);
             Assert.That(putt.X, Is.LessThan(26), "a putt up a hill comes up short");
@@ -101,9 +101,9 @@ namespace Chem.Tests
         [Test]
         public void PowerScalesAShotFromOneToTheTopOfTheMeter()
         {
-            Assert.That(Shoot(Fairway(), Driver, 50).X, Is.EqualTo(10 + 24 + 8), "half: 24 carry, 8 roll");
-            Assert.That(Shoot(Fairway(), Driver, 0).X, Is.EqualTo(11), "nothing is one: a cell of roll");
-            Assert.That(Shoot(Fairway(), Driver, 1000).X, Is.EqualTo(74), "past the top is the top");
+            Assert.That(Shoot(Fairway(), Driver, 50).X, Is.EqualTo(10 + 60 + 10), "half: 60 carry, 10 roll");
+            Assert.That(Shoot(Fairway(), Driver, 0).X, Is.EqualTo(12), "nothing is one: a cell of carry and one of roll");
+            Assert.That(Shoot(Fairway(), Driver, 1000, ticks: 60).X, Is.EqualTo(150), "past the top is the top");
             Assert.That(GolfClubs.Of(R).Club(Wedge).At(37, 100), Is.EqualTo((7, 1)), "whole numbers, rounded down, at least a cell of roll");
         }
 
@@ -218,6 +218,34 @@ namespace Chem.Tests
         }
 
         [Test]
+        public void ALongDriveKeepsItsChunksActiveWithNobodyNear()
+        {
+            var w = GolfMode.Install(new World(R, 6 * Chunks.Size, Chunks.Size, 3, "dirt"));
+            var planner = new ChunkPlanner();
+            var far = new[] { (10, 10) };
+            void Tick()
+            {
+                ChunkStreaming.Apply(w, planner.Plan(w, far));
+                w.Step();
+            }
+            for (int i = 0; i < 3; i++) Tick();
+            Assert.That(w.IsActive(4, 0), Is.False, "beyond the only wizard's reach");
+            w.ApplyMode(GolfCommands.PlaceBall(Ana, 130, 20));
+            w.ApplyMode(GolfCommands.Hit(Ana, Driver, 130, 20, 1, 0, 100));
+            for (int i = 0; i < 60; i++) Tick();
+            var ball = BallOf(w, Ana);
+            Assert.That((ball.X, ball.Strokes, ball.Moving), Is.EqualTo((270, 1, false)), "it flew and rolled into chunk 4, which it kept active itself: no penalty");
+        }
+
+        [Test]
+        public void AnEdgeOfTheWorldIsOutOfBounds()
+        {
+            var w = Fairway(140);
+            var ball = Shoot(w, Driver, ticks: 60);
+            Assert.That((ball.X, ball.Strokes), Is.EqualTo((10, 2)), "off the world's east edge: back where it was hit from, a stroke's penalty");
+        }
+
+        [Test]
         public void TheSaveComesBackBitForBitMidFlight()
         {
             var w = Fairway();
@@ -241,16 +269,17 @@ namespace Chem.Tests
             var w = Fairway();
             var ball = BallOf(w, Ana);
             var path = new List<string>();
-            w.ApplyMode(GolfCommands.Hit(Ana, Driver, 10, 10, 5, 1, 80));
-            for (int t = 0; t < 16 && ball.Moving; t++)
+            w.ApplyMode(GolfCommands.Hit(Ana, Driver, 10, 10, 12, 1, 80));
+            for (int t = 0; t < 60 && ball.Moving; t++)
             {
                 w.Step();
                 path.Add($"{ball.X},{ball.Y}");
             }
             Assert.That($"{string.Join(" ", path)} | {GolfMode.Of(w).Text()} {GolfMode.Of(w).Hash()} {w.CellHash()} {w.RngState}",
-                Is.EqualTo("14,11 18,12 22,12 26,13 30,14 34,15 38,16 42,16 46,17 48,18 50,18 52,18 54,19 56,19 58,20 59,20 | " +
-                    "|g10:10:0:0:-1:0:0:0:10:10:10:10::0:7|bp0:59:20:1:0:0:16:5:1:-1:37:1:0:10:10:golf-driver 2842a935 fba303c5 3"),
-                "the golden: 38 cells' carry is 37 steps of its five-by-one line, four a tick; 12 cells' roll is 12 steps, two a tick");
+                Is.EqualTo("14,10 18,11 22,11 26,11 30,12 34,12 38,12 42,13 46,13 50,13 54,14 58,14 62,14 66,15 70,15 74,15 78,16 82,16 86,16 " +
+                    "90,17 94,17 98,17 102,18 106,18 108,18 110,18 112,19 114,19 116,19 118,19 120,19 122,19 | " +
+                    "|g10:10:0:0:-1:0:0:0:10:10:10:10::0:7|bp0:122:19:1:0:0:32:12:1:4:96:1:0:10:10:golf-driver 14f09b7 d75adc5 3"),
+                "the golden: 96 cells' carry (144 m) is 96 steps of its twelve-by-one line, four a tick; 16 cells' roll, two a tick");
         }
 
         sealed class Blank : IChunkSource

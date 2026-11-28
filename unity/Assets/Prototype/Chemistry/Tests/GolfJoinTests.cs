@@ -117,7 +117,7 @@ namespace Chem.Tests
             {
                 if (t == 2) s.Modes.Add(GolfCommands.PlaceBall("p0", 8, 40));
                 if (t == 3) s.Modes.Add(GolfCommands.PlaceBall("p1", 8, 50));
-                if (t == 4) s.Modes.Add(GolfCommands.Hit("p0", "golf-driver", 8, 40, 4, -1, 60));
+                if (t == 4) s.Modes.Add(GolfCommands.Hit("p0", "golf-driver", 8, 40, 4, -1, 25));
                 if (t == 6) s.Modes.Add(GolfCommands.DropHole("p1", 40, 50));
                 if (t == 8) s.Modes.Add(GolfCommands.Hit("p1", "golf-wedge", 8, 50, 1, 0, 100));
                 if (t == 10) s.Casts.Add(new CastCommand("gust-of-wind", w.Golf().BallOf("p1").X - 2, 50, 1, by: "p0"));
@@ -126,6 +126,23 @@ namespace Chem.Tests
             var g = host.World.Golf();
             Assert.That((g.BallOf("p0").Strokes, g.BallOf("p1").Strokes, g.Strokes), Is.EqualTo((1, 1, 1)), "two players' shots and one at the course's ball; the gust isn't one");
             AssertJoinersMatch(host, build, new[] { 3, 5, 7, 9, 11, 14, 30, 60 });
+            var golfing = GolfMode.Install(Meadow(R));
+            foreach (var found in Replayed(at, t => SnapshotDifference(host, host.Snapshots[t], new FillSource("grass"), null, golfing))) Assert.That(found, Is.Null);
+        }
+
+        [Test]
+        public void JoinersMidALongDriveReplayTheHost()
+        {
+            Func<World> build = () => GolfMode.Install(new World(R, 6 * Chunks.Size, Chunks.Size, 5, "grass"));
+            var at = new[] { 15, 38 };
+            var host = Host(build, 60, (t, w, s) =>
+            {
+                if (t == 2) s.Modes.Add(GolfCommands.PlaceBall("p0", 20, 30));
+                if (t == 4) s.Modes.Add(GolfCommands.Hit("p0", "golf-driver", 20, 30, 7, 1, 100));
+            }, at);
+            var ball = host.World.Golf().BallOf("p0");
+            Assert.That((ball.Strokes, ball.Moving, ball.X > 150), Is.EqualTo((1, false, true)), $"a full drive, at {ball.X}, {ball.Y}");
+            AssertJoinersMatch(host, build, new[] { 5, 10, 20, 34, 40, 60 });
             var golfing = GolfMode.Install(Meadow(R));
             foreach (var found in Replayed(at, t => SnapshotDifference(host, host.Snapshots[t], new FillSource("grass"), null, golfing))) Assert.That(found, Is.Null);
         }

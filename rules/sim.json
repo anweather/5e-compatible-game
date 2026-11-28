@@ -30,7 +30,7 @@
   },
   "golf": { "every": 1, "pushRoll": 5, "throwCarry": 3, "margin": 16, "levelRoll": 2, "turnTicks": 90, "cupReach": 1, "power": 100, "rollSteps": 2, "holeSpeed": 6,
     "clubs": {
-      "golf-driver": { "carry": 48, "roll": 16, "air": 4, "loft": 12 },
+      "golf-driver": { "carry": 120, "roll": 20, "air": 4, "loft": 16 },
       "golf-wedge": { "carry": 20, "roll": 2, "air": 2, "loft": 24 },
       "golf-putter": { "carry": 0, "roll": 16, "air": 0, "loft": 0 }
     } },
