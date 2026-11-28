@@ -129,10 +129,11 @@ fixtures are split in two since step 5b (`docs/design/chem-land-split.md`): `Hil
 | `Chem.Rules.Tests` | rule tables, mods' fields, components, items, looks, fauna, the spell list and radial, player mods and stats | 191 | 8 s |
 | `Chem.Land.Tests` | the land alone, on `Chem.Land` (no `Game.Core`): `Hills*`, `ChunkGen`, `WorldPlan*`, biomes, landmarks, themes, map files, the land goldens (`NineGolden`, the hills', `WorldTwelve`'s) | 290 | 76 s |
 | `Chem.LandWorld.Tests` | the land on a World: each land fixture's `*WorldTests.cs` half (peers on the hills, bakes, `MapCheck`), `GeneratedSource`, stamps laid, terrain, places, the land benches | 209 (208 without Sweep) | 94 s |
-| `Chem.Sim.Tests` | cells, chunks, ticks, spells and combos, things, weather, the `CellHash`/`ChunkHash` goldens | 603 (step 9's Chem.Play: `SaveTests` moved to Play) | 49 s |
-| `Chem.Play.Tests` | the Hold (with `HoldLockstepTests`), the hands, the Gauntlet, puzzles, defense, the dragon, saves (`SaveTests`: a saved world plays the defense field); on `Chem.Play` and `Chem.Shared.Tests` | 274 (271 without Sweep; golf's moved out, D22) | 47 s |
+| `Chem.Sim.Tests` | cells, chunks, ticks, spells and combos, things, weather, the `CellHash`/`ChunkHash` goldens | 605 (step 9's Chem.Play: `SaveTests` moved to Play; slots-dragon added the late stage's two) | 49 s |
+| `Chem.Play.Tests` | the Hold (with `HoldLockstepTests`), the hands, the Gauntlet, puzzles, defense, the dragon over them (`PlayDragonTests`), saves (`SaveTests`: a saved world plays the defense field); on `Chem.Play`, `Chem.Play.Dragon` and `Chem.Shared.Tests` | 249 (247 without Sweep; golf's and the dragon's moved out, D22) | 47 s |
+| `Chem.Play.Dragon.Tests` | the Dragon, a mode (D22): `Dragon*.cs` (its flight, breath, budget, stop points, save and rules); on `Chem.Play.Dragon` and `Chem.Shared.Tests` | 25 (24 without Sweep) | 23 s (the Mac) |
 | `Chem.Play.Golf.Tests` | spell golf, a mini-game (D22): `Golf*.cs` (the hole, its joins on the lockstep kit, the dragon's reset of it) and `BallInCupTests` (its rooms); on `Chem.Play.Golf`, `Chem.Lockstep.Kit` and `Chem.Shared.Tests` | 23 | 6 s (the Mac) |
-| `Chem.Lockstep.Tests` | the lockstep session and wire, late joins (on `Chem.Lockstep.Kit`, the harness a mode's tests use too), rooms, resets, the open world over the loopback | 78 (golf's two joins moved to golf) | 110 s (28 s on the Mac since its replays run side by side, 2026-11-27) |
+| `Chem.Lockstep.Tests` | the lockstep session and wire, late joins (on `Chem.Lockstep.Kit`, the harness a mode's tests use too), rooms, resets, the open world over the loopback | 79 (golf's two joins moved to golf; slots-dragon added a mode's part) | 110 s (28 s on the Mac since its replays run side by side, 2026-11-27) |
 | `Chem.Playtest.Tests` | the playtest bot (`Scripts/Shell/Playtest/Editor/*Tests.cs`) | 41 | 2 s |
 | `Prototype.Plans.Tests` | the view's plans (`Scripts/Plans/Tests/*.cs`, on `Prototype.Plans` and the `core/UnityMath` shim; step 6): the tree budget, the menu navigator, pinned ground, tag rules, build versions, the far ring's meshes | 57 | 1 s (the Mac) |
 
@@ -209,6 +210,15 @@ everything. On the Mac (warm, `gates.sh` wall): a golf file (`Runtime/Golf/GolfM
 ~150 s), a Hold file (`Runtime/Play/HoldSystem.cs`) 57 s, `Runtime/World.cs` 142 s. A new mini-game copies golf's
 modules (`docs/design/minigames.md`, step 8).
 
+**The Dragon is a mode on its own assembly (D22, slots-dragon, 2026-11-28).** `Runtime/Dragon/` is `Chem.Play.Dragon`,
+and `runtime-dragon` is `"projects": ["Chem.Play.Dragon"], "runs": ["Chem.Play.Dragon.Tests"]`: a dragon change runs
+the dragon's tests in full, and what else references it gets the smoke. That's the game's composers (`Playtest.Text`,
+`Rules.Mcp`, `Hold.Runner`, `Prototype.Plans`) and the Sim, LandWorld, Lockstep, Play and golf tests that summon it to
+reset a world; CI's full run catches what the cut lets by. The start, the audit and the late stage stay Sim's
+(`World.Dragon.cs`, in `runtime-sim-modes`, which runs the dragon's tests too). On the Mac (warm, idle, `gates.sh`
+wall): a dragon file (`Runtime/Dragon/DragonMode.cs`) 47 s (it was a Sim file, the `World.cs` set), a Hold file
+(`Runtime/Play/HoldSystem.cs`) 57 s, `Runtime/World.cs` 76 s.
+
 **The `stop` rule (Andrew, 2026-11-26).** A Land change (`runtime-land`: `Runtime/Land/**`) runs `Chem.Land.Tests` and
 `Chem.LandWorld.Tests` (the land on a World), and everything above `Game.Core` gets only the `Unit` smoke: the module's
 `"stop": ["Game.Core"]` reaches `Game.Core` but doesn't follow its dependents. Sim, Play, Lockstep and the MCP do use
@@ -225,7 +235,7 @@ that links `Game.Core` gets the `Unit` smoke. The module's `"runs"` names the pr
 everything that references its projects. Sim's adapters keep their users' tests: the land onto a world
 (`runtime-sim-land`: `World.Land`, `GeneratedSource`, `BakedSource`, `MapBake`, `MapCheck`, `GeneratedPlaces`,
 `CellHeightfield`, `OpenWorld*`) adds `Chem.LandWorld.Tests`, and the modes' seam and the state Sim keeps for them
-(`runtime-sim-modes`: `World.Play`, `WorldMode`, `Body`, `World.Bodies`, `Hold`, `Defense`, `Course`, `RuleModes`) adds `Chem.Play.Tests`, `Chem.Play.Golf.Tests` and `Hold.Runner.Tests`. Like the stop, it's a
+(`runtime-sim-modes`: `World.Play`, `WorldMode`, `Body`, `World.Bodies`, `World.Dragon`, `Hold`, `Defense`, `Course`, `RuleModes`) adds `Chem.Play.Tests`, `Chem.Play.Golf.Tests`, `Chem.Play.Dragon.Tests` and `Hold.Runner.Tests`. Like the stop, it's a
 judgment: the full suite still runs in CI after every push to dev. The Lockstep area (`runtime-lockstep`), the rules
 (`runtime-rules`), `Chemistry/Mcp` and core/ files in no module still run everything.
 

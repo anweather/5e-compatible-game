@@ -187,7 +187,7 @@ namespace Chem.Tests
             var replay = Room(40, 15);
             var timeline = TickBatch.Timeline(new[] { (80, new CastCommand("fireball", 12, 7, 1)) }, null, 200, defense: new[] { (5, Field) });
             for (int t = 1; t <= 200; t++) timeline[t].RunOn(replay, rs, out _);
-            Assert.That(replay.DefenseHash(), Is.EqualTo(live.DefenseHash()));
+            Assert.That(replay.Play().Defense.Hash(), Is.EqualTo(live.Play().Defense.Hash()));
             Assert.That(replay.CellHash(), Is.EqualTo(live.CellHash()));
             Assert.That(live.Defense().Spawned, Is.GreaterThan(0));
         }
@@ -197,7 +197,7 @@ namespace Chem.Tests
         {
             World a = GoldenWave(11), b = GoldenWave(11);
             Assert.That(a.Play().Defense.Text(), Is.EqualTo(b.Play().Defense.Text()));
-            Assert.That($"{a.DefenseHash()} {a.CellHash()} {a.RngState}", Is.EqualTo("19e78df2 e6f169fe 3663131637"));
+            Assert.That($"{a.Play().Defense.Hash()} {a.CellHash()} {a.RngState}", Is.EqualTo("19e78df2 e6f169fe 3663131637"));
             Assert.That(a.Play().Defense.Text().Split('|')[0], Is.EqualTo("1/2/9/0/346/8"));
             Assert.That(a.Raiders.Any(r => r.X == 21 && r.Y == 10), "one is round the wall's south end");
             Assert.That(a.Raiders.Any(r => a.At(r.X, r.Y).T == "mud" && r.StatusOf("snagged") > 0), "the rest are held in the mud the pool left");

@@ -330,7 +330,7 @@ public partial class ChemGrid : MonoBehaviour
         return world;
     }
 
-    public static World WithModes(World world) => GolfMode.Install(PlayModes.Install(world));
+    public static World WithModes(World world) => GolfMode.Install(PlayModes.Install(DragonMode.Install(world)));
 
     static void LayGolf(World world)
     {

@@ -370,6 +370,28 @@ must compile it (one compile can serve a batch of steps, as the boat's PC did fo
    player scripts compile for StandaloneWindows64 and StandaloneLinux64; the probes smoke, golf, court, hold, defense,
    dragon, moments, progress, meteor, fauna (its known flake, #82, once; then twice clean), online, roomopen,
    roomruin, roomprogress and peervanish pass.*
+   *Slots and the dragon (2026-11-28, the Mac, branch `slots-dragon`; D22, `docs/design/minigames.md` "The dragon on
+   it"): with saves free to break in early access, modes write only in their slots (`SaveAt`/`SavePlace`,
+   `TextAt`/`TextPlace`, `World.DefenseHash` and the save head's `"defense": null` gone; a save's part no mode claims is
+   dropped at the first tick), and the dragon is a mode, `DragonMode` in `Chem.Play.Dragon`, on four seams, each its own
+   commit: its save off the audit key (`SaveFormat` 2), the late stage's steps (`LateStep`, `LateEnd`), a mode's
+   checksum part (`PartName`, `PartText`; Sim's "dragon" part became "audit"), the audit's count (`Audited`), then the
+   move with `Apply(DragonCommand)` and `WorldDragon`'s extensions. Goldens: the save format golden (twice: the keys
+   moved, then the format), the casts hash of seven `HandsTests` and `HoldBodiesTests`' mixed wave (the Hold's text
+   moved into the slot), and a desync now names "audit" where it named "dragon"; no `CellHash`, chemistry or dragon
+   golden moved. Proof: the sweep has dev's 2337 results by name and outcome after each step but two Land timing tests
+   that flip under load (`ATwelveByTwelveTorusSolvesWellUnderASecond`, `TheKnownRingOverEveryChunk`; Chem.Land can't
+   see the world) and the known `AFullSweepStaysWithinTheTickBudget`, plus three new contract tests; of `DragonTests`'
+   27, 25 moved to `Chem.Play.Dragon.Tests` and two (they play the defense field and the course) to `PlayDragonTests`. 3979 sampled lines identical on dev and
+   the branch after steps 1, 2d and the move (every mode's state, raiders' places, HP and statuses, the dragon's
+   flights, flight and audit, RngState and CellHash, not the save bytes or the checksum text; with a 4 x 3-chunk world
+   summoned by command and by a modded budget, nine flights, saved and snapshot-joined mid-flight), and 30 saves round
+   trip bit for bit. Gates (the Mac, warm, idle): a dragon file 47 s (a Sim file before), a Hold file 57 s,
+   `Runtime/World.cs` 76 s. Unity (the Mac): no compile errors, no new warnings in the changed files; EditMode 573
+   (571 passed, 2 skipped); the Chemistry tests under Mono 1737 (1734 passed, 3 skipped); the player scripts compile for StandaloneWindows64 and StandaloneLinux64; the probes
+   smoke, golf, court, hold, defense, dragon, moments, progress, meteor, fauna, online, roomopen, roomruin,
+   roomprogress and peervanish pass (online and roomopen on a second run: the first ran beside the sweep and the
+   virtual player fell behind).*
 
 10. **Prototype.Game into feature assemblies (2026-11-27, the Mac with the Editor).** After steps 4-9 the game itself is
    the monolith: 367 files, 61k lines, and one type-level cycle of 185 files (38k lines) through `ChemGrid`, so a

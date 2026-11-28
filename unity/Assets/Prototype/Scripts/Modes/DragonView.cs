@@ -2,7 +2,7 @@ using Chem;
 using UnityEngine;
 
 // The Dragon as the player sees it (docs/BACKLOG.md 26): its model, flight, breath and
-// shadow, and its horn and roar, drawn from the core's flight (World.Dragon, BreathBox)
+// shadow, and its horn and roar, drawn from the core's flight (World.Dragon(), BreathBox)
 // and nothing else, so every peer sees the same one. Nothing here decides anything: the
 // flight's where and when is DragonFlight's sum on the core's state, smoothed a little
 // because the sim runs at 6 ticks a second. The sky reads the same flight (SkyLight, CloudSky),
@@ -137,7 +137,7 @@ public class DragonView : MonoBehaviour
     {
         using var marked = UpdateMarker.Auto();
         var world = grid.World;
-        var flight = world?.Dragon;
+        var flight = world?.Dragon();
         if (flight == null)
         {
             Vanish();
@@ -185,8 +185,8 @@ public class DragonView : MonoBehaviour
 
     Vector2 PerchFor(World world)
     {
-        if (flightKnown == world.DragonFlights) return perch;
-        flightKnown = world.DragonFlights;
+        if (flightKnown == world.DragonFlights()) return perch;
+        flightKnown = world.DragonFlights();
         perch = new Vector2(world.W / 2f, world.H / 2f);
         if (grid.valley == null) return perch;
         float best = float.NegativeInfinity;
@@ -248,7 +248,7 @@ public class DragonView : MonoBehaviour
     void Breathe(World world, DragonFlight.Pose pose)
     {
         if (breath == null) return;
-        var flight = world.Dragon;
+        var flight = world.Dragon();
         if (!world.BreathBox(out int x0, out int y0, out int x1, out int y1))
         {
             breath.Stop();

@@ -10,7 +10,7 @@ The engine-free rules engine: cells in 64×64 chunks, one deterministic tick
 at a time, with behaviour read from `rules/*.json`. `docs/ARCHITECTURE.md`
 section 2 walks through the files; `docs/WORLD_STREAMING.md` covers chunks.
 
-## Four assemblies
+## Five assemblies
 
 - **`Runtime/Land/` is `Chem.Land`** (its own asmdef; `core/Chem.Land` in dotnet): hills, ChunkGen, world
   plans, themes, biomes, noise, the map files, `GeneratedMap`, `Places` (reading). It never uses `World`,
@@ -24,36 +24,43 @@ section 2 walks through the files; `docs/WORLD_STREAMING.md` covers chunks.
   `ProgressSystem`, `CourseSystem`, `WayField`), their state (`HoldRun.cs`, `DefenseState.cs`, `CourseRun.cs`, each
   system's fields), `PlayModes` (the `WorldMode` that owns them and installs them on a world) and `WorldPlay`
   (`world.Play()` and the reads: `world.Hold()`, `HoldSite()`, `HoldRunning()`, `Defense()`, `PointsOf`...). Their
-  save, text and hash are PlayModes' (`SaveAt`, `TextAt`, at the places they had when the world kept them), so a change
-  to them is a Play change. The world calls them through `WorldMode` (`World.Play.cs`, the seam). A world that plays a
+  save and text are PlayModes' slot, so a change to them is a Play change. The world calls them through `WorldMode` (`World.Play.cs`, the seam). A world that plays a
   mode is made with `PlayModes.Install(world)` (a joiner's takes the modes of the world it replaces,
   `InstallModesOf`); one without them has no Hold, defense field, course or points (the reads say so, a defense
   start throws). The rules' and the map's rows they read stay in `Chemistry` (`Hold.cs`, `Defense.cs`, `Course.cs`:
-  the bake and the map check read them), as do the raiders and the dragon (spells, acts, the change audit and the
-  save reach them). A test that plays one of them goes in `Chem.Play.Tests` and installs them.
+  the bake and the map check read them), as do the raiders (spells, strikes and acts reach them). A test that plays one of them goes in `Chem.Play.Tests` and installs them.
 - **`Runtime/Golf/` is `Chem.Play.Golf`** (its asmdef; `core/Chem.Play.Golf`), a mini-game on `Chemistry` alone (D22,
   `docs/design/minigames.md`): `GolfMode`, a `WorldMode` installed with `GolfMode.Install(world)`, its state in its
   own slot, its ball a `Body`; `world.Golf()` and `ApplyGolf` are its extensions. Its tests are the Chemistry tests'
   `Golf*.cs` (`core/Chem.Play.Golf.Tests`). A new mini-game is another folder like it, by the recipe in
   `docs/design/minigames.md`, and changes nothing in `Runtime/*.cs`.
+- **`Runtime/Dragon/` is `Chem.Play.Dragon`** (its asmdef; `core/Chem.Play.Dragon`), the Dragon as a mode on `Chemistry`
+  alone (D22, `docs/design/minigames.md` "The dragon on it"): `DragonMode` (installed with `DragonMode.Install(world)`,
+  first, wherever a world has a dragon: `ChemGrid.WithModes`, `Desk.Fresh`, the rules MCP's rooms, `HoldRun`, the tests
+  that summon it), `DragonState`, and `WorldDragon` (`world.Dragon()`, `DragonFlights()`, `PassLine`, `BreathBox`,
+  `CaughtByBreath`). The start, the change audit, a chunk's reset (`World.Freshen`) and the late stage stay in
+  `World.Dragon.cs`, with `DragonParams` and `DragonCommand`. Its tests are `Dragon*.cs` (`core/Chem.Play.Dragon.Tests`).
 
 ## World modes (D22)
 
-`WorldMode.cs` is the contract every mode derives from (`PlayModes` and `GolfMode` do): the world calls installed
-modes in install order for their slots (save, casts checksum text, the dragon's start, each at the one place the
-world calls them; `PlayModes`' state also keeps the older places it had in the save and the text, `SaveAt`/`TextAt`),
+`WorldMode.cs` is the contract every mode derives from (`PlayModes`, `GolfMode` and `DragonMode` do): the world calls
+installed modes in install order for their slots (save, casts checksum text, the start, each at the one place the world
+calls them; a mode writes nowhere else), a part of the checksum a mode may name (`PartName`, `PartText`: the dragon's),
+its steps in the tick's late stage (`LateStep`, `LateEnd`: a stop after each step), the audit's count (`Audited`),
 what the world asks of them as it runs (the Hold's: its tick, a moment, the commands, zones, stands, a run's locks
-and picks), the events (a map laid, a chunk the dragon reset, a spell striking or landing on a body, a body's
-steps) and acts of a kind the world doesn't know. `Body.cs` and `World.Bodies.cs` are the thrown or rolled bodies the
+and picks; the dragon's command), the events (a map laid, a chunk reset, a spell striking or landing on a body, a
+body's steps) and acts of a kind the world doesn't know. A save's part no installed mode claims is dropped at the
+first tick. `Body.cs` and `World.Bodies.cs` are the thrown or rolled bodies the
 world steps after the boulders. A save loads before its modes are installed: the world keeps it until the first
 tick and hands each mode its part as it's installed, so install modes before a world ticks. A mode uses only the
 core's public members (no `InternalsVisibleTo` for it; `Chem.Play`, older, still has one).
 
 ## Hard constraints
 
-- **No Unity.** `Runtime/Chemistry.asmdef`, `Runtime/Land/Chem.Land.asmdef`, `Runtime/Play/Chem.Play.asmdef` and
-  `Runtime/Golf/Chem.Play.Golf.asmdef` set `noEngineReferences`; only .NET and Newtonsoft.Json. `core/Game.Core`,
-  `core/Chem.Land`, `core/Chem.Play` and `core/Chem.Play.Golf` compile these same files as
+- **No Unity.** `Runtime/Chemistry.asmdef`, `Runtime/Land/Chem.Land.asmdef`, `Runtime/Play/Chem.Play.asmdef`,
+  `Runtime/Golf/Chem.Play.Golf.asmdef` and `Runtime/Dragon/Chem.Play.Dragon.asmdef` set `noEngineReferences`; only .NET
+  and Newtonsoft.Json. `core/Game.Core`, `core/Chem.Land`, `core/Chem.Play`, `core/Chem.Play.Golf` and
+  `core/Chem.Play.Dragon` compile these same files as
   netstandard2.1 with **C# 9** (Unity's limit), so no newer syntax.
 - **Deterministic everywhere** (lockstep, D3/D4): integer state, all
   randomness from the world's seeded generator, no mutable statics, no

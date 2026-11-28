@@ -318,7 +318,7 @@ namespace Chem.Tests
         [Test]
         public void TheDragonPutsTheHouseBack()
         {
-            var w = Up(Yard(), StuccoMod(20, 20));
+            var w = Up(DragonMode.Install(Yard()), StuccoMod(20, 20));
             string laid = w.CellHash();
             Assert.That(w.ChangedCount, Is.EqualTo(0), "a mod's building isn't damage");
             w.At(24, 20).T = "rubble";

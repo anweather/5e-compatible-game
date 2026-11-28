@@ -546,7 +546,7 @@ namespace Chem.Tests
             var fired = w.CombosFired.Single();
             Assert.That((fired.Spell, fired.Charge), Is.EqualTo(("burning-hands", charge)));
             Assert.That(w.HandCooling(Me, Right), Is.EqualTo(T.HandCooldown), "the cooldown starts as it goes off");
-            Assert.That(w.CastHash(), Is.EqualTo(new[] { "593bf5f", "1140a2b4", "1db53f1d", "6df13877" }[System.Math.Min(levels, 3)]));
+            Assert.That(w.CastHash(), Is.EqualTo(new[] { "f2a89c89", "c57baea6", "b1687edb", "f19638c5" }[System.Math.Min(levels, 3)]));
         }
 
         [TestCase(0)]
@@ -604,7 +604,7 @@ namespace Chem.Tests
             Up(w, Right);
             Assert.That(w.HandsText(), Does.Contain($":{T.TapTicks}/{T.TapTicks}/0/0/1/").And.Contain("/t:a"), "a tap's meter is marked in the checksum");
             Assert.That(Fired(w), Is.EqualTo("fire-bolt"));
-            Assert.That(w.CastHash(), Is.EqualTo("55835c3b"));
+            Assert.That(w.CastHash(), Is.EqualTo("748c5459"));
         }
 
         [Test]
@@ -627,7 +627,7 @@ namespace Chem.Tests
             Assert.That(w.HandCooling(Me, Left), Is.EqualTo(T.BothCooldown));
             Assert.That(w.HandCooling(Me, Right), Is.EqualTo(T.BothCooldown));
             Assert.That(w.CastOf(Me).Merge, Is.Null);
-            Assert.That(w.CastHash(), Is.EqualTo("e722d8d4"));
+            Assert.That(w.CastHash(), Is.EqualTo("c63a0ea6"));
         }
 
         [Test]
@@ -663,7 +663,7 @@ namespace Chem.Tests
             Up(w, Left);
             w.Step();
             Assert.That((w.CombosFired.Single().Spell, w.CombosFired.Single().Charge), Is.EqualTo(("ray-of-frost", World.MaxCharge)));
-            Assert.That(w.CastHash(), Is.EqualTo("ef2d3d2e"));
+            Assert.That(w.CastHash(), Is.EqualTo("790151f8"));
         }
 
         [Test]

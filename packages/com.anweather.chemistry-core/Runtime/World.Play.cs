@@ -3,13 +3,10 @@
 // save and its text: the world keeps none of it, and calls the installed modes, in install order, where it always called
 // the Hold's systems. Each tick in the Rest stage after the raiders; a combo's Moment; the defense and course commands;
 // a spell zone against a cast; the stands a mode reads; and what a run holds for a wizard's hands (what's held back and
-// open, points brought, the kit, an attuning barred, the upgrades picked, a pick). Their state keeps its places in the
-// save and the checksums: the save's head keeps "defense" (null with no defense field), and the defense field's own hash
-// is "-" until one writes.
+// open, points brought, the kit, an attuning barred, the upgrades picked, a pick). Their state is in PlayModes' slot.
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json.Linq;
 
 namespace Chem
 {
@@ -73,23 +70,5 @@ namespace Chem
             return false;
         }
 
-        void SaveModesAt(SavePlace place, JObject save)
-        {
-            foreach (var m in installed) m.SaveAt(place, save);
-        }
-
-        string ModesTextAt(TextPlace place)
-        {
-            if (installed.Count == 0) return "";
-            var sb = new System.Text.StringBuilder();
-            foreach (var m in installed) sb.Append(m.TextAt(place));
-            return sb.ToString();
-        }
-
-        public string DefenseHash()
-        {
-            string text = ModesTextAt(TextPlace.Field);
-            return Fnv1a.Hash(text.Length == 0 ? "-" : text);
-        }
     }
 }

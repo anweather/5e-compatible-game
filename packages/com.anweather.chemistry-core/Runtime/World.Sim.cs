@@ -22,12 +22,12 @@ namespace Chem
             RunToEnd();
         }
 
-        enum TickStage { None, Burn, WaterCheck, Springs, Flow, Gas, Rest, Timers, Dragon, End }
+        enum TickStage { None, Burn, WaterCheck, Springs, Flow, Gas, Rest, Timers, Late, End }
 
         const int SliceSpans = 64, SliceBurns = 128, SliceChunks = 4;
 
         TickStage stage = TickStage.None;
-        int stagePos;
+        int stagePos, lateMode;
         RowSpan[] tickRows;
         Chunk[] tickChunks;
 
@@ -105,8 +105,8 @@ namespace Chem
                     TickMachines(tickRows);
                     NextStage(TickStage.Timers);
                     return false;
-                case TickStage.Dragon:
-                    if (RunDragon()) NextStage(TickStage.End);
+                case TickStage.Late:
+                    if (RunLate()) NextStage(TickStage.End);
                     return false;
                 case TickStage.End:
                     EndTick();
@@ -145,7 +145,7 @@ namespace Chem
                 TickStage.Springs => TickStage.Flow,
                 TickStage.Flow => TickStage.Gas,
                 TickStage.Gas => TickStage.Rest,
-                _ => TickStage.Dragon,
+                _ => TickStage.Late,
             });
         }
 
@@ -153,6 +153,7 @@ namespace Chem
         {
             stage = next;
             stagePos = 0;
+            lateMode = 0;
         }
 
         void RunInto(Cell from, Cell to)

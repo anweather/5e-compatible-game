@@ -411,7 +411,7 @@ namespace Chem
                 || (ch.East?.Active ?? false) || (ch.West?.Active ?? false);
         }
 
-        internal void WriteEveryCell(Action<Cell> write)
+        public void WriteEveryCell(Action<Cell> write)
         {
             bool skipUntouched = Source is IGeneratedSource;
             foreach (var ch in SortedChunks(false))

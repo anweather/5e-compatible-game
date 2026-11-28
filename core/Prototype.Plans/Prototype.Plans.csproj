@@ -20,5 +20,7 @@
   <ItemGroup>
     <!-- Unity's Prototype.Plans references Chemistry and Chem.Land; Game.Core is both here. -->
     <ProjectReference Include="../Game.Core/Game.Core.csproj" />
+    <!-- The dragon's flight is drawn from DragonMode's state (DragonFlight.cs, D22). -->
+    <ProjectReference Include="../Chem.Play.Dragon/Chem.Play.Dragon.csproj" />
   </ItemGroup>
 </Project>
