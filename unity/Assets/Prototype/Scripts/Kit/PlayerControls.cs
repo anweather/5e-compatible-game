@@ -42,7 +42,9 @@ using UnityEngine.InputSystem;
 //
 // A mode can take the shoulders (ShouldersTaken: golf, while a club is in hand, docs/design/golf-clubs.md): the
 // bumpers, the triggers and both mouse buttons stop casting, sweeping, rolling and throwing, and the mode reads
-// them with its own actions. Q and E (the hands' throws) go with them; E still picks up and drops.
+// them with its own actions. Q and E (the hands' throws) go with them; E still picks up and drops. It can take B too
+// (BackTaken: golf, while addressing a ball or aiming a hole, when B steps back): the pad's B stops throwing and B,
+// pad or key, stops cancelling a cast while it does.
 //
 // E is the right hand's throw, "next spell" in the debug layout, and "pick up": while an
 // item is in reach or in hand (ItemHolder sets ItemInReach), or a seat is (Sitter sets
@@ -118,6 +120,17 @@ public class PlayerControls : MonoBehaviour
         }
     }
 
+    public bool BackTaken
+    {
+        get => backTaken;
+        set
+        {
+            if (backTaken == value) return;
+            backTaken = value;
+            ApplyPadLayout();
+        }
+    }
+
     public bool ItemInReach { get; set; }
 
     public bool SeatInReach { get; set; }
@@ -126,8 +139,8 @@ public class PlayerControls : MonoBehaviour
 
     InputAction[] all;
     InputAction swapLayout;
-    bool elementPad = true, handPad, offerPad, shouldersTaken;
-    (InputAction action, int binding)[] radialOnly, elementOnly, handsTake, kitDpad, shoulders;
+    bool elementPad = true, handPad, offerPad, shouldersTaken, backTaken;
+    (InputAction action, int binding)[] radialOnly, elementOnly, handsTake, kitDpad, shoulders, back;
 
     void Awake()
     {
@@ -186,17 +199,20 @@ public class PlayerControls : MonoBehaviour
             (Cast, 0), (Cast, 1), (RadialHold, 1), (NextSpell, 1), (Throw, 1), (Roll, 1),
             (ThrustLeft, 0), (ThrustLeft, 1), (ThrustRight, 0), (ThrustRight, 1), (ThrowLeft, 0), (ThrowLeft, 1), (ThrowRight, 0), (ThrowRight, 1),
         };
+        back = new[] { (Throw, 2), (CancelCast, 0), (CancelCast, 1) };
         ApplyPadLayout();
     }
 
     void ApplyPadLayout()
     {
         Switch(shoulders, true);
+        Switch(back, true);
         Switch(radialOnly, !elementPad && !handPad);
         Switch(elementOnly, elementPad || handPad);
         if (offerPad) Switch(kitDpad, false);
         Switch(handsTake, !handPad);
         if (shouldersTaken) Switch(shoulders, false);
+        if (backTaken) Switch(back, false);
     }
 
     static void Switch((InputAction action, int binding)[] bindings, bool on)

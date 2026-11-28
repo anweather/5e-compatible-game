@@ -20,7 +20,7 @@ public partial class GolfClubPlay
     {
         if (Club == null) return "";
         bool pad = caster != null && caster.controls != null && caster.controls.UsingGamepad;
-        string ballKey = pad ? "{RB}" : "Q", shotKey = pad ? "{RT}" : "left click", holeKey = pad ? "{LT}" : "right click", backKey = pad ? "{LB}" : "B";
+        string ballKey = pad ? "{RB}" : "Q", shotKey = pad ? "{RT}" : "left click", holeKey = pad ? "{LT}" : "right click", backKey = pad ? "{East}" : "B";
         var mine = Mine;
         bool lift = mine != null && !mine.Moving && !mine.Holed && CellsTo(mine.X, mine.Y) <= ReachCells;
         string text = Now switch
