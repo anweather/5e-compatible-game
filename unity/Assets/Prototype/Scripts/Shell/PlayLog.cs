@@ -309,7 +309,7 @@ public class PlayLog : MonoBehaviour
         var log = world.Log;
         for (int i = log.Count - 1; i >= 0 && said.Count < EventsASecond && !ReferenceEquals(log[i], seen); i--) said.Add(log[i].Text);
         if (moveOn && log.Count > 0) seen = log[log.Count - 1];
-        if (world.Dragon != null) said.Add($"dragon {world.Dragon.Phase}");
+        if (world.Dragon() != null) said.Add($"dragon {world.Dragon().Phase}");
         return string.Join("; ", said);
     }
 

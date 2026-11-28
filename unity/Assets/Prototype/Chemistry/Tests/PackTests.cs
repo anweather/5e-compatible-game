@@ -257,7 +257,7 @@ namespace Chem.Tests
         {
             World Diving(Rules rules)
             {
-                var w = ChunkTests.Valley();
+                var w = DragonMode.Install(ChunkTests.Valley());
                 w.ApplyRules(rules);
                 ChunkTests.ValleyScript(w, 30);
                 w.KeepStart();
@@ -270,7 +270,7 @@ namespace Chem.Tests
             var packing = Diving(With("{ \"packsPerTick\": 0 }"));
             var far = packing.ChunkCoords.Where(c => c.cx >= 2).ToList();
             foreach (var (cx, cy) in far) packing.Pack(cx, cy);
-            while (plain.Dragon.Phase == DragonPhase.Warning)
+            while (plain.Dragon().Phase == DragonPhase.Warning)
             {
                 Assert.That(far.Sum(c => Burning(plain, c)), Is.GreaterThan(0), "fires burn on in the far chunks, let go while burning");
                 plain.Step();

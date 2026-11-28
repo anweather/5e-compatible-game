@@ -223,7 +223,7 @@ namespace Chem.Tests
         public void ADragonAfterALoadPutsBackWhatTheMapLaid()
         {
             string dir = Path.Combine(ChemistryTests.GameWorldDir(), "maps", "valley");
-            var straight = GameValley(dir, out var source, out var land);
+            var straight = DragonMode.Install(GameValley(dir, out var source, out var land));
             straight.KeepStart();
             int mx = straight.W / 2, my = straight.H / 2;
             straight.Cast("fireball", 285, 433, 1); // in the Gauntlet: its pits are laid by puzzles.json
@@ -231,18 +231,18 @@ namespace Chem.Tests
             for (int t = 0; t < 30; t++) straight.Step();
             string save = straight.Save(source);
             Assert.That(save, Does.Contain("\"chunks\":[{\"x\""), "the save keeps the laid start");
-            var loaded = World.Load(save, R, source, land: land);
-            Assert.That(loaded.DragonSystem.Text(), Is.EqualTo(straight.DragonSystem.Text()));
+            var loaded = DragonMode.Install(World.Load(save, R, source, land: land));
+            Assert.That(DragonMode.Of(loaded).Text(), Is.EqualTo(DragonMode.Of(straight).Text()));
             foreach (var w in new[] { straight, loaded }) w.ApplyDragon(new DragonCommand());
             bool came = false;
-            for (int t = 0; t < 6000 && (!came || straight.Dragon != null); t++)
+            for (int t = 0; t < 6000 && (!came || straight.Dragon() != null); t++)
             {
                 straight.Step();
                 loaded.Step();
-                came |= straight.Dragon != null;
-                if (t % 200 == 0) Assert.That(loaded.DragonSystem.Text(), Is.EqualTo(straight.DragonSystem.Text()), $"tick {straight.Tick}");
+                came |= straight.Dragon() != null;
+                if (t % 200 == 0) Assert.That(DragonMode.Of(loaded).Text(), Is.EqualTo(DragonMode.Of(straight).Text()), $"tick {straight.Tick}");
             }
-            Assert.That(came && straight.Dragon == null, Is.True, "the dragon came and went");
+            Assert.That(came && straight.Dragon() == null, Is.True, "the dragon came and went");
             Assert.That(State(loaded), Is.EqualTo(State(straight)));
             Assert.That(loaded.At(285, 433).T, Is.EqualTo(straight.At(285, 433).T));
         }
@@ -342,7 +342,7 @@ namespace Chem.Tests
             string pinned = save.Replace(R.Fingerprint, "rules");
             uint hash = 0x811c9dc5;
             foreach (char c in pinned) hash = (hash ^ c) * 0x01000193;
-            Assert.That(hash.ToString("x", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo("c1737215"), "the format (a change here means old saves need a new SaveFormat)");
+            Assert.That(hash.ToString("x", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo("d8925310"), "the format (a change here means old saves need a new SaveFormat)");
         }
 
         [Test]
@@ -390,7 +390,7 @@ namespace Chem.Tests
             Assert.Throws<SaveException>(() => World.Load(save, R, new Meadow(W, H, 4, "test-meadow-2")));
             var modded = R.WithMods(new[] { ModPatch.Parse("{ \"sim\": { \"fire\": { \"spreadChance\": 0.9 } } }") });
             Assert.That(Assert.Throws<SaveException>(() => World.Load(save, modded, source)).Message, Does.Contain("other rules"));
-            Assert.Throws<SaveException>(() => World.Load(save.Replace("\"format\":1", "\"format\":99"), R, source));
+            Assert.Throws<SaveException>(() => World.Load(save.Replace("\"format\":2", "\"format\":99"), R, source));
             Assert.Throws<SaveException>(() => World.Load("not a save", R, source));
         }
 

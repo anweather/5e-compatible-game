@@ -1,15 +1,9 @@
-// The Dragon (docs/BACKLOG.md 26): the world reset as an event. A DragonCommand,
-// or the changed-cell budget a mod set passed (the rules' 0 is never, J-073), starts a flight: a warning, long passes
-// over the valley, then leaving. Each pass sweeps a strip of chunks, and every
-// chunk its breath reaches goes back to the starting state, a few a tick, in
-// the tick's own stage (TickStage.Dragon), so StepSome can stop between them.
-// Whoever the breath catches is downed unless sheltered (CaughtByBreath).
-//
-// The path comes from the seed and the flight's number through Sky.Hash, never
-// from the world's random numbers, so a world keeps its RNG sequence whether
-// the dragon comes or not. Port of sandbox/src/dragon.ts, line for line; the
-// sandbox has no chunk store, so there a chunk is just its 64 × 64 cells, and
-// all are active.
+// What the world is put back to (docs/BACKLOG.md 26): the starting state, the change audit, a chunk's reset (Freshen)
+// and the tick's late stage that runs the modes' steps and the audit. The Dragon, the world reset as an event, is a
+// world mode of its own (Runtime/Dragon, DragonMode: D22, docs/design/minigames.md): its flight resets chunks a few a
+// tick in its LateStep, so StepSome can stop between them, and it hears the audit's count (Audited) for the rules'
+// budget. Its rules stay here (DragonParams, sim.json "dragon"), as does its command (DragonCommand, in TickBatch),
+// which goes to the modes.
 //
 // The starting state (KeepStart) is each chunk's cells as the world was built, held
 // as a packed chunk's are (World.Pack.cs): its changes against the starting state's
@@ -19,9 +13,7 @@
 // row-major order), and the world's total is the sum of what each chunk last
 // counted. A chunk that isn't active can't change, so its count stands.
 //
-// The flight itself (the summons, the passes and their breath, who it knocks down, its text) is DragonSystem
-// (DragonSystem.cs, architecture-review.md step 9); this file keeps what the world is put back to and how: the
-// starting state, the audit, a chunk's reset (Freshen), the tick's dragon stage that runs them, and the save.
+// The save keeps the start (each mode's, then the chunks') and where the audit is ("audit").
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -61,18 +53,7 @@ namespace Chem
         }
     }
 
-    public enum DragonPhase { None, Warning, Passes, Leaving }
-
     public readonly struct DragonCommand { }
-
-    public sealed class DragonState
-    {
-        public DragonPhase Phase;
-        public int Until;
-        public bool AlongX, FromFar, Back;
-        public int Pass, Passes;
-        public int Travelled, Done;
-    }
 
     public readonly struct ChunkFresh
     {
@@ -95,7 +76,7 @@ namespace Chem
         Chunk[] auditChunks;
         int auditAt;
 
-        internal int AuditAt => auditAt;
+        public int AuditAt => auditAt;
 
         public int ChangedCount { get; private set; }
 
@@ -153,29 +134,25 @@ namespace Chem
             }
         }
 
-        bool RunDragon()
+        bool RunLate()
         {
-            if (stagePos == 0)
-            {
-                LandFloating();
-                if (startSource == null) return true;
-                DragonSystem.Fly();
-                stagePos = 1;
-                return false;
-            }
-            if (stagePos <= Rules.Sim.Dragon.ChunksPerTick && DragonSystem.FreshenNext())
-            {
-                stagePos++;
-                return false;
-            }
-            DragonSystem.EndPass();
+            if (lateMode == 0 && stagePos == 0) LandFloating();
+            for (; lateMode < installed.Count; lateMode++, stagePos = 0)
+                if (installed[lateMode].LateStep(stagePos))
+                {
+                    stagePos++;
+                    return false;
+                }
+            foreach (var m in installed) m.LateEnd();
+            if (startSource == null) return true;
             AuditNext();
-            int budget = Rules.Sim.Dragon.Budget;
-            if (DragonSystem.State == null && budget > 0 && ChangedCount > budget) DragonSystem.Summon();
+            foreach (var m in installed) m.Audited(ChangedCount);
             return true;
         }
 
-        internal void Freshen(Chunk ch)
+        public void Freshen(int cx, int cy) => Freshen(FindChunk(cx, cy) ?? throw new ArgumentOutOfRangeException(nameof(cx), $"No chunk ({cx}, {cy}) in this world"));
+
+        void Freshen(Chunk ch)
         {
             if (ch.Packed != null) UnpackChunk(ch);
             var start = StartOf(ch, startScratch);
@@ -250,6 +227,10 @@ namespace Chem
 
         string LastingCover(Cell c) => CoverOf(c)?.MeltWater > 0 ? null : c.Cover;
 
+        public string AuditText() => startSource == null ? "" : auditAt.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + ChangedCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        public string AuditHash() => Fnv1a.Hash(AuditText());
+
         void SaveDragon(JObject save)
         {
             if (startSource == null) return;
@@ -257,9 +238,7 @@ namespace Chem
             SaveModesStart(start);
             save["start"] = start;
             SaveStarts(start);
-            save["audit"] = new JArray(DragonSystem.Flights, auditAt);
-            var d = DragonSystem.State;
-            if (d != null) save["dragon"] = new JArray((int)d.Phase, d.Until, d.AlongX, d.FromFar, d.Back, d.Pass, d.Passes, d.Travelled, d.Done);
+            save["audit"] = auditAt;
         }
 
         void SaveStarts(JObject start)
@@ -327,10 +306,7 @@ namespace Chem
         {
             if (!(s["start"] is JObject)) return;
             KeepStart();
-            DragonSystem.Flights = (int)s["audit"][0];
-            auditAt = (int)s["audit"][1];
-            if (!(s["dragon"] is JArray a)) return;
-            DragonSystem.State = new DragonState { Phase = (DragonPhase)(int)a[0], Until = (int)a[1], AlongX = (bool)a[2], FromFar = (bool)a[3], Back = (bool)a[4], Pass = (int)a[5], Passes = (int)a[6], Travelled = (int)a[7], Done = (int)a[8] };
+            auditAt = (int)s["audit"];
         }
 
         void TotalChanged()

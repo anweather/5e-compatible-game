@@ -1,4 +1,4 @@
-// The Dragon's rules (DragonSystem.cs, World.Dragon.cs, docs/BACKLOG.md 26). The golden was first taken from
+// The Dragon's rules (Dragon/DragonMode.cs, World.Dragon.cs, docs/BACKLOG.md 26). The golden was first taken from
 // sandbox/test/dragon.test.ts (frozen 2026-10-31); the save, the inactive chunks and the timing are C# only.
 using System;
 using System.Collections.Generic;
@@ -22,17 +22,17 @@ namespace Chem.Tests
 
         static void FlyOut(World w, Action onTick = null)
         {
-            for (int i = 0; w.Dragon != null && i < 20000; i++)
+            for (int i = 0; w.Dragon() != null && i < 20000; i++)
             {
                 w.Step();
                 onTick?.Invoke();
             }
-            Assert.That(w.Dragon, Is.Null, "the dragon should have left");
+            Assert.That(w.Dragon(), Is.Null, "the dragon should have left");
         }
 
         static World ChangedWorld(int width, int height, uint seed)
         {
-            var w = new World(R, width, height, seed);
+            var w = DragonMode.Install(new World(R, width, height, seed));
             w.KeepStart();
             for (int y = 0; y < height; y += 3)
                 for (int x = 0; x < width; x += 3) w.At(x, y).Height = 1;
@@ -41,7 +41,7 @@ namespace Chem.Tests
 
         static World GoldenWorld(out List<Raider> raiders, out string start)
         {
-            var w = new World(R, 256, 128, 7);
+            var w = DragonMode.Install(new World(R, 256, 128, 7));
             for (int y = 10; y <= 20; y++)
                 for (int x = 20; x <= 30; x++) w.At(x, y).T = "grass";
             for (int y = 0; y < 128; y++)
@@ -77,14 +77,14 @@ namespace Chem.Tests
             "382 a30c8004 3654312600 1:6:0",
         };
 
-        static string Line(World w) => $"{w.Tick} {w.CellHash()} {w.RngState} {w.DragonSystem.Text()}";
+        static string Line(World w) => $"{w.Tick} {w.CellHash()} {w.RngState} {DragonMode.Of(w).Text()}";
 
         [Test]
         public void ItsScaleChangesNothingInTheCore()
         {
             string Flight(Rules rules)
             {
-                var w = new World(rules, 128, 128, 7u);
+                var w = DragonMode.Install(new World(rules, 128, 128, 7u));
                 w.KeepStart();
                 w.ApplyDragon(new DragonCommand());
                 var seen = new System.Text.StringBuilder();
@@ -125,7 +125,7 @@ namespace Chem.Tests
             Run(w, 10);
             w.ApplyDragon(new DragonCommand());
             var seen = new List<string>();
-            while (w.Dragon != null || w.TickInProgress)
+            while (w.Dragon() != null || w.TickInProgress)
             {
                 bool done;
                 do done = w.StepSome(() => true);
@@ -141,7 +141,7 @@ namespace Chem.Tests
         {
             static World Build()
             {
-                var w = new World(R, 70, 70, 3);
+                var w = DragonMode.Install(new World(R, 70, 70, 3));
                 for (int y = 0; y < 70; y++)
                     for (int x = 0; x < 70; x++)
                         if ((x + y) % 3 == 0) w.At(x, y).T = "grass";
@@ -155,8 +155,8 @@ namespace Chem.Tests
             Run(kept, 200);
             Assert.That(kept.CellHash(), Is.EqualTo(plain.CellHash()));
             Assert.That(kept.RngState, Is.EqualTo(plain.RngState));
-            Assert.That(kept.DragonFlights, Is.EqualTo(0));
-            Assert.That(plain.DragonSystem.Text(), Is.EqualTo(""));
+            Assert.That(kept.DragonFlights(), Is.EqualTo(0));
+            Assert.That(DragonMode.Of(plain).Text(), Is.EqualTo(""));
         }
 
         [TestCase(64, 64)]
@@ -180,7 +180,7 @@ namespace Chem.Tests
         [Test]
         public void AWildfireDoesntOutliveTheFlight()
         {
-            var w = new World(R, 192, 192, 4, "grass");
+            var w = DragonMode.Install(new World(R, 192, 192, 4, "grass"));
             w.KeepStart();
             for (int k = 0; k < 6; k++)
             {
@@ -205,7 +205,7 @@ namespace Chem.Tests
             w.ChunkFreshened += _ => fresh.Add(w.Tick);
             w.ApplyDragon(new DragonCommand());
             int at = w.Tick;
-            while (w.Dragon.Phase == DragonPhase.Warning) w.Step();
+            while (w.Dragon().Phase == DragonPhase.Warning) w.Step();
             Assert.That(w.Tick - at, Is.EqualTo(R.Sim.Dragon.WarningTicks));
             FlyOut(w);
             Assert.That(fresh.GroupBy(t => t).Max(g => g.Count()), Is.LessThanOrEqualTo(R.Sim.Dragon.ChunksPerTick));
@@ -215,12 +215,12 @@ namespace Chem.Tests
         [Test]
         public void TheShelterRuleIsDeepWaterOrAWallOnTheDragonsSide()
         {
-            var w = new World(R, 128, 64, 2);
+            var w = DragonMode.Install(new World(R, 128, 64, 2));
             w.KeepStart();
             w.ApplyDragon(new DragonCommand());
             int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
             while (!w.BreathBox(out x0, out y0, out x1, out y1)) w.Step();
-            var d = w.Dragon;
+            var d = w.Dragon();
             int x = (x0 + x1) / 2, y = (y0 + y1) / 2;
             int back = (d.Back ^ (d.Pass % 2 == 1)) ? 1 : -1;
             var near = d.AlongX ? w.At(x + back * 2, y) : w.At(x, y + back * 2);
@@ -247,50 +247,32 @@ namespace Chem.Tests
         }
 
         [Test]
-        public void ADownedRaiderDoesntMarchAndTheChecksumSeesIt()
-        {
-            var w = PlayModes.Install(new World(R, 64, 64, 2));
-            w.ApplyDefense(new DefenseCommand(DefenseKind.Start, 5, 5, 50, 50));
-            w.KeepStart();
-            w.ApplyDragon(new DragonCommand());
-            while (w.Dragon.Phase == DragonPhase.Warning) w.Step();
-            var raider = w.SpawnRaider("bone-hound", 30, 30, 50);
-            for (int i = 0; i < 40 && raider.StatusOf(World.DownedStatus) == 0; i++) w.Step();
-            int ticks = (int)Math.Floor(R.Sim.Downed.Seconds * R.Sim.TicksPerSecond);
-            Assert.That(raider.StatusOf(World.DownedStatus), Is.EqualTo(ticks));
-            Assert.That(w.Play().Defense.Text(), Does.Contain($",d{ticks};"));
-            int x = raider.X, y = raider.Y;
-            Run(w, ticks - 1);
-            Assert.That((raider.X, raider.Y), Is.EqualTo((x, y)), "it stays down");
-        }
-
-        [Test]
         public void TheBudgetStartsTheWarningOnceTheAuditCountsPastIt()
         {
-            var w = new World(With("{ \"budget\": 40 }"), 128, 64, 2);
+            var w = DragonMode.Install(new World(With("{ \"budget\": 40 }"), 128, 64, 2));
             w.KeepStart();
             for (int x = 0; x < 41; x++) w.At(x, 3).Height = 1;
             Assert.That(w.ChangedCount, Is.EqualTo(0), "nothing is counted until the audit comes round");
             Run(w, 1);
             Assert.That(w.ChangedCount, Is.EqualTo(41));
-            Assert.That(w.Dragon?.Phase, Is.EqualTo(DragonPhase.Warning));
-            Assert.That(w.DragonFlights, Is.EqualTo(1));
+            Assert.That(w.Dragon()?.Phase, Is.EqualTo(DragonPhase.Warning));
+            Assert.That(w.DragonFlights(), Is.EqualTo(1));
         }
 
         [Test]
         public void ABudgetOfNoneNeverSummons()
         {
-            var w = new World(With("{ \"budget\": 0 }"), 64, 64, 2);
+            var w = DragonMode.Install(new World(With("{ \"budget\": 0 }"), 64, 64, 2));
             w.KeepStart();
             for (int x = 0; x < 64; x++) w.At(x, 3).Height = 1;
             Run(w, 3);
-            Assert.That(w.Dragon, Is.Null);
+            Assert.That(w.Dragon(), Is.Null);
         }
 
         [Test]
         public void TheAuditLooksAtOneChunkATickAndOnlyAtActiveOnes()
         {
-            var w = new World(R, 192, 64, 2);
+            var w = DragonMode.Install(new World(R, 192, 64, 2));
             w.KeepStart();
             w.At(100, 3).Height = 1;
             w.At(150, 3).Height = 1;
@@ -306,7 +288,7 @@ namespace Chem.Tests
         [Test]
         public void TheCountTakesWhatLastsNotWhatFades()
         {
-            var w = new World(R, 64, 64, 2);
+            var w = DragonMode.Install(new World(R, 64, 64, 2));
             w.KeepStart();
             w.At(1, 1).Gas = "steam";
             w.At(1, 1).GasAmt = 1;
@@ -326,7 +308,7 @@ namespace Chem.Tests
         {
             static World Build()
             {
-                var w = new World(R, 128, 64, 2, "grass");
+                var w = DragonMode.Install(new World(R, 128, 64, 2, "grass"));
                 w.KeepStart();
                 w.At(100, 10).Fire = 2;
                 w.At(100, 10).Fuel = 8;
@@ -344,7 +326,7 @@ namespace Chem.Tests
             Assert.That(a.At(110, 10).Height, Is.EqualTo(0));
             Assert.That(a.At(100, 10).Fire, Is.EqualTo(0));
             Assert.That(a.CellHash(), Is.EqualTo(b.CellHash()), "peers agree");
-            Assert.That(a.DragonSystem.Text(), Is.EqualTo(b.DragonSystem.Text()));
+            Assert.That(DragonMode.Of(a).Text(), Is.EqualTo(DragonMode.Of(b).Text()));
             a.SetActive(1, 0, true);
             Assert.That(a.CaughtUp(1, 0), Is.EqualTo(0));
             Assert.That(a.ChangedCount, Is.EqualTo(0));
@@ -353,7 +335,7 @@ namespace Chem.Tests
         [Test]
         public void TheGrimoiresStay()
         {
-            var w = new World(R, 64, 64, 2);
+            var w = DragonMode.Install(new World(R, 64, 64, 2));
             w.KeepStart();
             w.ApplyCombo(ComboCommand.Load("p1", "fire"));
             Run(w, 40);
@@ -369,7 +351,7 @@ namespace Chem.Tests
         {
             var modded = R.WithMods(new[] { ModPatch.Parse("{ \"terrain\": { \"cloudstone\": { \"name\": \"Cloudstone\", \"tags\": [\"ground\"] } } }") });
             Assert.That(modded.Terrain.ContainsKey("cloudstone"), "the mod defines it, and the switch back takes it away");
-            var w = new World(modded, 64, 64, 2);
+            var w = DragonMode.Install(new World(modded, 64, 64, 2));
             w.At(5, 5).T = "cloudstone";
             w.KeepStart();
             w.ApplyRules(R);
@@ -381,34 +363,34 @@ namespace Chem.Tests
         [Test]
         public void WithNoStartingStateNothingComesAndASecondSummonsChangesNothing()
         {
-            var w = new World(R, 64, 64, 2);
+            var w = DragonMode.Install(new World(R, 64, 64, 2));
             w.ApplyDragon(new DragonCommand());
-            Assert.That(w.Dragon, Is.Null);
+            Assert.That(w.Dragon(), Is.Null);
             w.KeepStart();
             w.ApplyDragon(new DragonCommand());
-            int until = w.Dragon.Until;
+            int until = w.Dragon().Until;
             Run(w, 3);
             w.ApplyDragon(new DragonCommand());
-            Assert.That(w.Dragon.Until, Is.EqualTo(until));
-            Assert.That(w.DragonFlights, Is.EqualTo(1));
+            Assert.That(w.Dragon().Until, Is.EqualTo(until));
+            Assert.That(w.DragonFlights(), Is.EqualTo(1));
         }
 
         [Test]
         public void TheSummonsIsACommandInATickBatchAndInTheHistory()
         {
-            var live = new World(R, 64, 64, 2);
+            var live = DragonMode.Install(new World(R, 64, 64, 2));
             live.KeepStart();
             var ruleSet = RuleSet.Plain(R);
             var batch = new TickBatch(1);
             batch.Dragon.Add(new DragonCommand());
             batch.RunOn(live, ruleSet, out _);
-            var replay = new World(R, 64, 64, 2);
+            var replay = DragonMode.Install(new World(R, 64, 64, 2));
             replay.KeepStart();
             var timeline = TickBatch.Timeline(null, null, 1);
             TickBatch.AddDragon(timeline, new[] { 1 });
             timeline[1].RunOn(replay, ruleSet, out _);
-            Assert.That(replay.DragonSystem.Text(), Is.EqualTo(live.DragonSystem.Text()));
-            Assert.That(live.Dragon?.Phase, Is.EqualTo(DragonPhase.Warning));
+            Assert.That(DragonMode.Of(replay).Text(), Is.EqualTo(DragonMode.Of(live).Text()));
+            Assert.That(live.Dragon()?.Phase, Is.EqualTo(DragonPhase.Warning));
         }
 
         [Test]
@@ -434,12 +416,12 @@ namespace Chem.Tests
         public void AnOldSaveHasNoStartUntilItsLoaderAsks()
         {
             var source = new Stripes();
-            var w = new World(R, 128, 64, 5);
+            var w = DragonMode.Install(new World(R, 128, 64, 5));
             w.MakeFrom(source);
             w.At(3, 3).Height = 1;
             string save = w.Save(source);
             Assert.That(save, Does.Not.Contain("\"start\""), "a world with no starting state saves as it did");
-            var back = World.Load(save, R, source);
+            var back = DragonMode.Install(World.Load(save, R, source));
             Assert.That(back.HasStart, Is.False);
             back.KeepStart(source);
             Assert.That(back.ChangedCount, Is.EqualTo(1));
@@ -467,7 +449,7 @@ namespace Chem.Tests
         static double TimedSweep()
         {
             const int size = 576, dragonStage = 8;
-            var w = new World(R, size, size, 11);
+            var w = DragonMode.Install(new World(R, size, size, 11));
             var source = new Stripes();
             w.MakeFrom(source);
             var keep = Stopwatch.StartNew();
@@ -482,7 +464,7 @@ namespace Chem.Tests
             double worstTick = 0, worstSlice = 0, worstDragon = 0, sum = 0;
             int ticks = 0;
             var clock = new Stopwatch();
-            while (w.Dragon != null)
+            while (w.Dragon() != null)
             {
                 double tick = 0, dragon = 0;
                 bool done;
@@ -520,33 +502,5 @@ namespace Chem.Tests
             GC.Collect();
         }
 #pragma warning restore S1215
-
-        [Test]
-        public void AFlightPutsTheCourseBackAndKeepsItsZonesAndTimes()
-        {
-            var w = PlayModes.Install(new World(R, 60, 12, 3, "dirt"));
-            for (int x = 42; x <= 46; x++) w.At(x, 5).T = "lava";
-            w.Play().Course.Set(CourseLayout.FromJson(@"{
-                ""name"": ""The little gauntlet"", ""area"": [18, 0, 54, 11], ""gate"": [50, 2, 52, 8], ""bell"": [20, 2, 22, 8],
-                ""booths"": [{ ""id"": ""lava-pit"", ""name"": ""lava pit"", ""area"": [40, 0, 49, 11], ""checkpoint"": [48, 5], ""allow"": { ""elements"": [""water"", ""air""] } }] }"));
-            w.KeepStart();
-            w.Play().Course.Apply(new CourseCommand("ann", 51, 5));
-            Run(w, 30);
-            w.Play().Course.Apply(new CourseCommand("ann", 21, 5));
-            w.Play().Course.Apply(new CourseCommand("bob", 51, 5));
-            w.Play().Course.Apply(new CourseCommand("bob", 45, 5));
-            int best = w.Play().Course.Runs["ann"].Best;
-            Assert.That(best, Is.GreaterThan(0));
-            for (int x = 42; x <= 46; x++) w.At(x, 5).T = "lava-crust";
-
-            w.ApplyDragon(new DragonCommand());
-            FlyOut(w);
-
-            Assert.That(Enumerable.Range(42, 5).All(x => w.At(x, 5).T == "lava"), "the booth's lava is back");
-            Assert.That(w.Play().Course.Zones.Select(z => z.Id), Is.EqualTo(new[] { "lava-pit" }), "zones are world data");
-            Assert.That(w.Play().Course.Runs["ann"].Best, Is.EqualTo(best), "a best time is progress");
-            Assert.That(w.Play().Course.Runs["bob"].Running && w.Play().Course.Runs["bob"].Checkpoint == 0, "a run goes on");
-            Assert.That(w.CourseRespawn("bob", 45, 5), Is.EqualTo((48, 5)));
-        }
     }
 }

@@ -54,6 +54,12 @@ namespace Chem
             foreach (var m in installed) m.SaveSlot(save);
         }
 
+        public IEnumerable<WorldMode> PartModes()
+        {
+            foreach (var m in installed)
+                if (m.PartName != null) yield return m;
+        }
+
         string ModesText()
         {
             if (installed.Count == 0) return "";

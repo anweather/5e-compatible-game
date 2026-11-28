@@ -102,7 +102,7 @@ namespace Chem.Tests
             w.Hold().ToSpawn = HoldSystem.WaveSize(R.Sim.Hold, 8);
             Ticks(w, 600);
             Assert.That(w.Raiders.Select(r => Rules.PlainKind(r.Kind)).Distinct().Count(), Is.GreaterThanOrEqualTo(6), "a mixed wave is out");
-            Assert.That(w.CastHash(), Is.EqualTo("36029f4d"));
+            Assert.That(w.CastHash(), Is.EqualTo("93a45699"));
         }
     }
 }

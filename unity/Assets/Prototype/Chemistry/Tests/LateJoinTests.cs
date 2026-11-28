@@ -13,6 +13,46 @@ namespace Chem.Tests
     {
         static Rules R => ChemistryTests.R;
 
+        sealed class Counted : WorldMode
+        {
+            public int Count;
+
+            public Counted(World world)
+                : base(world)
+            {
+            }
+
+            public override WorldMode MadeFor(World world) => new Counted(world);
+
+            public override string PartName => "counted";
+
+            public override string PartText() => Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            public override void SaveSlot(Newtonsoft.Json.Linq.JObject save) => save["counted"] = Count;
+
+            public override void LoadSlot(Newtonsoft.Json.Linq.JObject save) => Count = (int?)save?["counted"] ?? 0;
+        }
+
+        [Test]
+        public void AModesPartIsAPartOfTheChecksum()
+        {
+            var w = new World(R, 32, 32, 5);
+            var counted = new Counted(w);
+            w.Install(counted);
+            var names = JoinSnapshot.PartNamesOf(w);
+            Assert.That(names[names.Count - 1], Is.EqualTo("counted"), "the Sim's parts, then each mode's");
+            var sum = JoinSnapshot.ChecksumOf(w);
+            Assert.That(sum.Length, Is.EqualTo(names.Count));
+            counted.Count = 3;
+            Assert.That(JoinSnapshot.ChecksumOf(w)[sum.Length - 1], Is.Not.EqualTo(sum[sum.Length - 1]));
+            var source = new ComboTests.Blank();
+            var snapshot = JoinSnapshot.Parse(JoinSnapshot.Take(w, source, RuleSet.Plain(R)).Text());
+            var (joined, _) = snapshot.Join(R, source, modesOf: w);
+            Assert.That(joined.Mode<Counted>().Count, Is.EqualTo(3), "the joiner's mode reads its slot back");
+            var ex = Assert.Throws<SaveException>(() => snapshot.Join(R, source));
+            Assert.That(ex.Message, Does.Contain("modes with a part"), "a joiner without the mode is refused, saying why");
+        }
+
         [Test]
         public void TheHarnessCatchesAMissingCommand()
         {
@@ -167,7 +207,7 @@ namespace Chem.Tests
             const int ticks = 420, size = Chunks.Size;
             Func<World> build = () =>
             {
-                var w = new World(R, 12 * size, 2 * size, 5, "grass", wrapX: true);
+                var w = DragonMode.Install(new World(R, 12 * size, 2 * size, 5, "grass", wrapX: true));
                 for (int y = 0; y < w.H; y += 6)
                     for (int x = (y * 5) % 13; x < w.W; x += 13) w.Paint(x, y, "tree");
                 for (int x = 100; x < 110; x++)
@@ -198,12 +238,13 @@ namespace Chem.Tests
                 if (t == 150) s.Casts.Add(new CastCommand("fire-bolt", w.W - 4, 100, 1, by: "p1"));
                 if (t == 260) s.Dragon = true;
                 s.Chunks.AddRange(t == 1 ? ChunkStreaming.StartPlan(w, stands) : planner.Plan(w, stands));
-                dragonCame |= w.Dragon != null;
+                dragonCame |= w.Dragon() != null;
             }, at);
             Assert.That(dragonCame, Is.True, "the dragon came");
             Assert.That(host.World.TriggeredCasts, Is.GreaterThan(10), "the walks fire triggers");
             var joinAts = new[] { 1, 200, ticks };
-            var replays = at.Select(t => (Func<string>)(() => SnapshotDifference(host, host.Snapshots[t], new FillSource("grass"))))
+            var dragon = build();
+            var replays = at.Select(t => (Func<string>)(() => SnapshotDifference(host, host.Snapshots[t], new FillSource("grass"), null, dragon)))
                 .Concat(joinAts.Select(j => (Func<string>)(() => FirstDifference(host, build, j)))).ToArray();
             var found = Replayed(replays, replay => replay());
             for (int i = 0; i < at.Length; i++) Assert.That(found[i], Is.Null, $"snapshot at {at[i]}");

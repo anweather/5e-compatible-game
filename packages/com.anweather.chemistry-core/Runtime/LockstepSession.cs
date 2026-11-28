@@ -263,11 +263,15 @@ namespace Chem.Lockstep
             if (IsHost) ServeJoiners();
         }
 
-        static ulong[] WindowParts(World w, string cells) => new[]
+        static ulong[] WindowParts(World w, string cells)
         {
-            Fnv1a64.Hash(cells), Fnv1a64.Hash(w.Rules.Fingerprint), Fnv1a64.Hash(w.ThingsNow.Fingerprint), Fnv1a64.Hash(w.SkyHash()),
-            Fnv1a64.Hash(w.DefenseHash()), Fnv1a64.Hash(w.CastHash()), Fnv1a64.Hash(w.DragonSystem.Hash()), Fnv1a64.Hash(w.LandHash()),
-        };
+            var sim = new[]
+            {
+                Fnv1a64.Hash(cells), Fnv1a64.Hash(w.Rules.Fingerprint), Fnv1a64.Hash(w.ThingsNow.Fingerprint), Fnv1a64.Hash(w.SkyHash()),
+                Fnv1a64.Hash(w.CastHash()), Fnv1a64.Hash(w.AuditHash()), Fnv1a64.Hash(w.LandHash()),
+            };
+            return sim.Concat(w.PartModes().Select(m => Fnv1a64.Hash(Fnv1a.Hash(m.PartText())))).ToArray();
+        }
 
         ChunkHashEntry[] WindowChunks(World w)
         {
@@ -338,11 +342,12 @@ namespace Chem.Lockstep
             hostHashes.Remove(tick);
             ownHashes.Remove(tick);
             var differ = new List<string>();
-            for (int p = 0; p < JoinSnapshot.PartNames.Count; p++)
-                if (p >= expected.Parts.Length || expected.Parts[p] != here.Parts[p]) differ.Add(JoinSnapshot.PartNames[p]);
+            var parts = JoinSnapshot.PartNamesOf(World.World);
+            for (int p = 0; p < Math.Max(expected.Parts.Length, here.Parts.Length); p++)
+                if (p >= expected.Parts.Length || p >= here.Parts.Length || expected.Parts[p] != here.Parts[p]) differ.Add(p < parts.Count ? parts[p] : "part " + p);
             if (differ.Count == 0) return;
             DesyncSeen = true;
-            var chunks = differ.Contains(JoinSnapshot.PartNames[0]) ? DifferingChunks(tick, expected.Chunks, here.Chunks) : Array.Empty<(int cx, int cy)>();
+            var chunks = differ.Contains(JoinSnapshot.SimParts[0]) ? DifferingChunks(tick, expected.Chunks, here.Chunks) : Array.Empty<(int cx, int cy)>();
             Desynced?.Invoke(new LockstepDesync(tick, differ, chunks));
             if (RecoverDesyncs) RequestSnapshot();
         }

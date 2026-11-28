@@ -31,12 +31,19 @@ namespace Chem.Tests
 
         internal static string[] Parts(World w) => new[]
         {
-            w.CellHash(), w.Rules.Fingerprint, w.ThingsNow.Fingerprint, w.SkyHash(), w.DefenseHash(), w.CastText(""), w.DragonSystem.Hash(), w.LandHash(),
+            w.CellHash(), w.Rules.Fingerprint, w.ThingsNow.Fingerprint, w.SkyHash(), w.CastText(""), w.AuditHash(), w.LandHash(),
             w.StrikeText(),
-        };
+        }.Concat(w.PartModes().Select(m => m.PartText())).ToArray();
 
-        internal static readonly string[] PartNames = { "cells", "rules", "things", "sky", "defense", "casts but the stands", "dragon", "land", "stands" };
-        internal const int StandsPart = 8;
+        static readonly string[] SimPartNames = { "cells", "rules", "things", "sky", "casts but the stands", "audit", "land", "stands" };
+
+        internal static string PartName(World w, int p)
+        {
+            if (p < SimPartNames.Length) return SimPartNames[p];
+            var modes = w.PartModes().ToArray();
+            return p - SimPartNames.Length < modes.Length ? modes[p - SimPartNames.Length].PartName : "part " + p;
+        }
+        internal const int StandsPart = 7;
 
         internal static bool ChecksumTick(World w, int tick) => tick % RollingHash.Every == 0 || tick % RollingHash.WindowFor(w) == 0;
 
@@ -102,7 +109,7 @@ namespace Chem.Tests
                 for (int p = 0; p < seen.Length; p++)
                 {
                     if (seen[p] == host.Seen[t][p] || (p == StandsPart && !ChecksumTick(w, t))) continue;
-                    return $"joined at {joinAt}: tick {t}, {PartNames[p]}: host {host.Seen[t][p]}, joiner {seen[p]}";
+                    return $"joined at {joinAt}: tick {t}, {PartName(w, p)}: host {host.Seen[t][p]}, joiner {seen[p]}";
                 }
             }
             return null;
@@ -137,7 +144,7 @@ namespace Chem.Tests
                 set = Batch(t, host.Stamped[t], strikes[t]).RunOn(w, set, out _);
                 var seen = Parts(w);
                 for (int p = 0; p < seen.Length; p++)
-                    if (seen[p] != host.Seen[t][p]) return $"joined at {snapshot.Tick}: tick {t}, {PartNames[p]}: host {host.Seen[t][p]}, joiner {seen[p]}";
+                    if (seen[p] != host.Seen[t][p]) return $"joined at {snapshot.Tick}: tick {t}, {PartName(w, p)}: host {host.Seen[t][p]}, joiner {seen[p]}";
             }
             return null;
         }

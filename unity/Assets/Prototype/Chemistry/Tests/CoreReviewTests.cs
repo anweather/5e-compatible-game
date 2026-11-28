@@ -118,8 +118,8 @@ namespace Chem.Tests
         [Test]
         public void TheDragonsResetIsTheSameWhateverEachPeerPacked()
         {
-            var plain = ChunkTests.Valley();
-            var packing = ChunkTests.Valley();
+            var plain = DragonMode.Install(ChunkTests.Valley());
+            var packing = DragonMode.Install(ChunkTests.Valley());
             plain.ApplyRules(Never(plain.Rules));
             packing.ApplyRules(Soon(packing.Rules));
             plain.SetActive(3, 0, false);
@@ -133,7 +133,7 @@ namespace Chem.Tests
                 if (t == 40) w.ApplyDragon(new DragonCommand());
                 if (t == 300) w.SetActive(3, 0, true);
                 if (t == 320) w.SetActive(2, 2, false);
-                flew |= w.Dragon != null;
+                flew |= w.Dragon() != null;
             });
             Assert.That(flew, Is.True, "the dragon came");
             Assert.That(moved, Is.GreaterThan(10), "the packing peer packed and unpacked");

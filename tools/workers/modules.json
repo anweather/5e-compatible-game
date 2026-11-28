@@ -34,6 +34,9 @@
     { "name": "runtime-golf", "projects": ["Chem.Play.Golf"], "stop": ["Rules.Mcp"], "paths": [
       "packages/com.anweather.chemistry-core/Runtime/Golf/**"
     ], "_": "Spell golf, a mini-game on its own assembly (D22, docs/design/minigames.md): a golf change runs Chem.Play.Golf.Tests, and Playtest.Text and Rules.Mcp build on it. It stops at Rules.Mcp (the MCP server's rooms install golf): Rules.Mcp.Tests and Chat.Bench reach golf only through it, so they get the Unit smoke, and CI's full run after every push to dev catches the rest (as runtime-land's stop at Game.Core, 2026-11-26)." },
+    { "name": "runtime-dragon", "projects": ["Chem.Play.Dragon"], "runs": ["Chem.Play.Dragon.Tests"], "paths": [
+      "packages/com.anweather.chemistry-core/Runtime/Dragon/**"
+    ], "_": "The Dragon, a world mode on its own assembly (D22, slots-dragon): a dragon change runs Chem.Play.Dragon.Tests in full, and what else references it (the game's composers Playtest.Text, Rules.Mcp, Hold.Runner and Prototype.Plans, and the Sim, LandWorld, Lockstep, Play and Golf tests that summon it to reset a world) gets the Unit smoke; CI's full run after every push to dev catches the rest, as runtime-sim's runs do. The start, the audit and the late stage it runs in stay Sim's (World.Dragon.cs: runtime-sim-modes)." },
     { "name": "runtime-play", "projects": ["Chem.Play"], "paths": [
       "packages/com.anweather.chemistry-core/Runtime/Play/**"
     ], "_": "Chem.Play's own assembly (architecture-review.md step 9): the Hold's, the defense field's and the course's systems and, since modes-out (D22), their state, its save and its text (PlayModes' slots), above Game.Core. A Play change runs what references Chem.Play: Chem.Play.Tests, Hold.Runner (and its tests) and Playtest.Text, and the rest get the Unit smoke. No stop is needed: nothing heavy reaches Chem.Play, and nothing below it (Game.Core and what's on it) can, so the cut is the references themselves. The seam the world calls them through (World.Play.cs), the rules' and the map's rows they read (Hold.cs, Defense.cs, Course.cs) and the raiders and the dragon are Sim's, as are the modes' contract, bodies and commands (WorldMode.cs, WorldModeCommand.cs, Body.cs, World.Bodies.cs): runtime-sim-modes (Sim's cut plus the modes' tests)." },
@@ -55,7 +58,7 @@
       "packages/com.anweather.chemistry-core/Runtime/CellHeightfield*",
       "packages/com.anweather.chemistry-core/Runtime/OpenWorld*"
     ], "_": "Sim's adapters of the land onto a world: runtime-sim's cut (Andrew, 2026-11-28) plus the land-on-a-world tests." },
-    { "name": "runtime-sim-modes", "projects": ["Game.Core"], "runs": ["Chem.Sim.Tests", "Chem.Lockstep.Tests", "Chem.Play.Tests", "Chem.Play.Golf.Tests", "Hold.Runner.Tests"], "paths": [
+    { "name": "runtime-sim-modes", "projects": ["Game.Core"], "runs": ["Chem.Sim.Tests", "Chem.Lockstep.Tests", "Chem.Play.Tests", "Chem.Play.Golf.Tests", "Chem.Play.Dragon.Tests", "Hold.Runner.Tests"], "paths": [
       "packages/com.anweather.chemistry-core/Runtime/World.Play*",
       "packages/com.anweather.chemistry-core/Runtime/Hold.cs*",
       "packages/com.anweather.chemistry-core/Runtime/Defense.cs*",
@@ -63,7 +66,8 @@
       "packages/com.anweather.chemistry-core/Runtime/WorldMode*",
       "packages/com.anweather.chemistry-core/Runtime/Body.cs*",
       "packages/com.anweather.chemistry-core/Runtime/World.Bodies*",
-      "packages/com.anweather.chemistry-core/Runtime/RuleModes*"
+      "packages/com.anweather.chemistry-core/Runtime/RuleModes*",
+      "packages/com.anweather.chemistry-core/Runtime/World.Dragon*"
     ], "_": "The modes' seam and the rows Sim reads for them (D22): runtime-sim's cut (Andrew, 2026-11-28) plus the modes' own tests." },
     { "name": "runtime-sim", "after": ["Chem.Sim.Tests"], "projects": ["Game.Core"], "runs": ["Chem.Sim.Tests", "Chem.Lockstep.Tests"], "paths": [
       "packages/com.anweather.chemistry-core/Runtime/**"
@@ -77,6 +81,7 @@
     { "name": "tests-play", "props": "ChemTestsPlay", "projects": ["Chem.Play.Tests"] },
     { "name": "tests-lockstep", "props": "ChemTestsLockstep", "projects": ["Chem.Lockstep.Tests"] },
     { "name": "tests-golf", "props": "ChemTestsGolf", "projects": ["Chem.Play.Golf.Tests"] },
+    { "name": "tests-dragon", "props": "ChemTestsDragon", "projects": ["Chem.Play.Dragon.Tests"] },
     { "name": "tests-lockstep-kit", "props": "ChemTestsLockstepKit", "projects": ["Chem.Lockstep.Kit"],
       "_": "The late-join harness (LockstepKit.cs, D22): a library; the lockstep tests and the modes' tests that reference it run." },
     { "name": "tests-sim", "props": "ChemTestsSim", "projects": ["Chem.Sim.Tests"] },
@@ -98,6 +103,7 @@
     { "name": "core-land", "projects": ["Chem.Land"], "paths": ["core/Chem.Land/**"] },
     { "name": "core-play", "projects": ["Chem.Play"], "paths": ["core/Chem.Play/**"] },
     { "name": "core-golf", "projects": ["Chem.Play.Golf"], "stop": ["Rules.Mcp"], "paths": ["core/Chem.Play.Golf/**"] },
+    { "name": "core-dragon", "projects": ["Chem.Play.Dragon"], "runs": ["Chem.Play.Dragon.Tests"], "paths": ["core/Chem.Play.Dragon/**"] },
     { "name": "core-game", "projects": ["Game.Core"], "paths": ["core/Game.Core/**"] },
     { "name": "core-plans", "projects": ["Prototype.Plans"], "paths": ["core/Prototype.Plans/**", "core/UnityMath/**"],
       "_": "The plans' project and the shim it links in place of UnityEngine." },
@@ -117,6 +123,7 @@
     { "name": "core-land-tests", "projects": ["Chem.Land.Tests"], "paths": ["core/Chem.Land.Tests/**"] },
     { "name": "core-land-world-tests", "projects": ["Chem.LandWorld.Tests"], "paths": ["core/Chem.LandWorld.Tests/**"] },
     { "name": "core-golf-tests", "projects": ["Chem.Play.Golf.Tests"], "paths": ["core/Chem.Play.Golf.Tests/**"] },
+    { "name": "core-dragon-tests", "projects": ["Chem.Play.Dragon.Tests"], "paths": ["core/Chem.Play.Dragon.Tests/**"] },
     { "name": "core-play-tests", "projects": ["Chem.Play.Tests"], "paths": ["core/Chem.Play.Tests/**"] },
     { "name": "core-lockstep-kit", "projects": ["Chem.Lockstep.Kit"], "paths": ["core/Chem.Lockstep.Kit/**"] },
     { "name": "core-lockstep-tests", "projects": ["Chem.Lockstep.Tests"], "paths": ["core/Chem.Lockstep.Tests/**"] },
@@ -125,10 +132,10 @@
     { "name": "core-plans-tests", "projects": ["Prototype.Plans.Tests"], "paths": ["core/Prototype.Plans.Tests/**"] },
 
     { "name": "rules", "paths": ["rules/**"],
-      "reads": ["Chem.Shared.Tests", "Chem.Rules.Tests", "Chem.Land.Tests", "Chem.LandWorld.Tests", "Chem.Sim.Tests", "Chem.Play.Tests", "Chem.Play.Golf.Tests", "Chem.Lockstep.Tests", "Chem.Playtest.Tests", "Rules.Mcp.Tests", "Hold.Runner.Tests", "Chat.Bench.Tests"],
+      "reads": ["Chem.Shared.Tests", "Chem.Rules.Tests", "Chem.Land.Tests", "Chem.LandWorld.Tests", "Chem.Sim.Tests", "Chem.Play.Tests", "Chem.Play.Golf.Tests", "Chem.Play.Dragon.Tests", "Chem.Lockstep.Tests", "Chem.Playtest.Tests", "Rules.Mcp.Tests", "Hold.Runner.Tests", "Chat.Bench.Tests"],
       "_": "Every test that loads ChemistryTests.R, Rules.Mcp's tools, the Hold curve; not Playtest.Runner.Tests or Prototype.Plans.Tests (no rules)." },
     { "name": "world", "paths": ["world/**"],
-      "reads": ["Chem.Shared.Tests", "Chem.Rules.Tests", "Chem.Land.Tests", "Chem.LandWorld.Tests", "Chem.Sim.Tests", "Chem.Play.Tests", "Chem.Play.Golf.Tests", "Chem.Lockstep.Tests", "Chem.Playtest.Tests", "Rules.Mcp.Tests", "Hold.Runner.Tests", "Chat.Bench.Tests", "Prototype.Plans.Tests"],
+      "reads": ["Chem.Shared.Tests", "Chem.Rules.Tests", "Chem.Land.Tests", "Chem.LandWorld.Tests", "Chem.Sim.Tests", "Chem.Play.Tests", "Chem.Play.Golf.Tests", "Chem.Play.Dragon.Tests", "Chem.Lockstep.Tests", "Chem.Playtest.Tests", "Rules.Mcp.Tests", "Hold.Runner.Tests", "Chat.Bench.Tests", "Prototype.Plans.Tests"],
       "_": "The maps, biomes, golf, landmarks: the same readers as rules/ (the valley is every test world's default), and the plans' FarMeshesTests (world/horizon.json)." },
 
     { "name": "docs-read-by-tests", "paths": ["docs/GLOSSARY.md", "docs/MODDING.md"], "reads": ["Chem.Rules.Tests", "Chem.Sim.Tests"],

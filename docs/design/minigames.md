@@ -23,20 +23,33 @@ name, no statics: the installed list is the world's own field.
   `world.InstallModesOf(other)` gives a joiner's world the modes of the world it replaces, each by `MadeFor(world)`,
   in the same order; a snapshot join does it before it checks the joined world against the host's checksum
   (`JoinSnapshot.Join(..., modesOf)`), since a mode's slot is in the checksum. `world.Mode<T>()` finds an installed one. `PlayModes` (the Hold, its progress, the defense
-  field, the course) is a `WorldMode` too, the only seam the Hold has (`IWorldModes` is gone: "The Hold on it", below).
+  field, the course) is a `WorldMode` too, the only seam the Hold has (`IWorldModes` is gone: "The Hold on it", below),
+  and so is the Dragon (`DragonMode`, "The dragon on it").
 - **The slot (save, hash, text).** `SaveSlot(save)` writes the mode's keys into the world save, `SlotText()` its part
-  of the casts checksum text (`CastText`), `SaveStart(start)` its part of the dragon's start, `KeepStart()` copies its
-  start. The world calls each installed mode at one place: where golf's own calls were (the save between the
-  machines and the dragon's start; the text between the boulders and the zones; the start's first key). Golf is the
-  only slotted mode, so the save, `CastHash` and every join and lockstep hash are byte for byte what they were.
+  of the casts checksum text (`CastText`), `SaveStart(start)` its part of the world's start (what a chunk reset puts
+  back), `KeepStart()` copies its start. The world calls each installed mode at one place: the save between the
+  machines and the start; the text between the boulders and the room; the start's first keys. Modes' slots come in
+  install order, so a world without a mode has no bytes of it.
   A world loads before anything is installed on it, so `World.Load` keeps the parsed save until the first tick and
   `Install` hands it to the mode (`LoadSlot(save)`, which reads its keys and its start); a mode installed on a fresh
-  world gets `null`.
+  world gets `null`. A mode writes only in its slot. A save's part that no installed mode claims is dropped at the first
+  tick, as golf's is in a world without golf: refusing the save instead would need the world to know which keys are whose,
+  a registry the contract doesn't have; a joiner without the host's modes is still refused, by the checksum.
+- **A part of the checksum** (`PartName`, `PartText()`): a mode may name its own part of every join snapshot's and
+  hash window's checksum, after the Sim's parts (`JoinSnapshot.SimParts`: cells, rules, things, sky, casts and stands,
+  audit, land; `PartNamesOf(world)` adds each installed mode's, in install order). The dragon's is "dragon". A desync
+  names the part, and a joiner whose modes name other parts is refused, saying so.
+- **The late stage** (`LateStep(at)`, `LateEnd()`, `Audited(changed)`): the tick's last stage before its end lands what
+  floats, then calls each mode's `LateStep(0)`, `LateStep(1)`, ... while it returns true, and `StepSome` may stop after
+  each step that did something; then every mode's `LateEnd`, then, in a world that keeps a start, one step of the change
+  audit and every mode's `Audited` with the world's changed-cell count. The dragon's flight and its chunk resets are its
+  steps, its pass's end its `LateEnd`, its summons past the rules' budget its `Audited`.
 - **Events** (what Sim raises; each a virtual on the mode):
   - `MapLaid(dir)`: a map's files were laid on the world (`world.MapLaid(dir)`, called where golf's `golf.json` was
     read: `GeneratedSource.MapWorld`, `ChemGrid`'s world makers, the tests' `BuiltWorlds`). The mode reads its own
     file there.
-  - `ChunkReset(cx, cy)`: the dragon put a chunk back as it started, where it put the ball back.
+  - `ChunkReset(cx, cy)`: a chunk was put back as it started (`World.Freshen`: the dragon's breath), where it put the
+    ball back.
   - `SpellStruck(body, spell, dir)`: a forcing spell (`force` in spells.json) reached a body's cell, from a cast,
     a wave or a boulder (`RaiderSystem.Force`, before the raider on that cell).
   - `SpellLanded(body, spell, cells, landed, dir, charge)`: any spell landed on cells holding a body (after the
@@ -121,16 +134,14 @@ server's rooms, and golf's own tests. A world without it has no golf: no ball, n
 `PlayModes` (Chem.Play) owns the Hold's, its progress', the defense field's and the course's state, as `GolfMode` owns
 golf's: `HoldSystem` (the site, its field and road, the run with each wizard's offers and picks, the plate, the
 battered walls), `ProgressSystem` (each wizard's points between runs), `DefenseSystem` (the defense state) and
-`CourseSystem` (the zones, the layout, the runs). Their save, text and hash are written by the mode, so a change to
-them is a Play change and never touches `World.Save.cs`. Nothing moved in the bytes:
+`CourseSystem` (the zones, the layout, the runs). Their save and text are written by the mode, so a change to them is
+a Play change and never touches `World.Save.cs`.
 
-- **Places** (`SaveAt(place, save)`, `TextAt(place)`): this state was the world's before it was a mode's, and its keys
-  sat at several places in the save and the text, not where a mode's slot is. So the world calls its modes at each of
-  those places too: the save's head ("defense", which the world writes as null for a mode to fill), after the open
-  world's fills ("hold", then "progress"), after the dragon ("course"); in the casts checksum text after the slots
-  (the zones, the runs), after the stands (the Hold), before the hands (the points, the run's wizards); and the
-  defense field's own hash (`World.DefenseHash`, "-" when no mode writes). A new mode writes in its slot, never at a
-  place: the places exist so the Hold's bytes stay where they were.
+- **Its slot** (slots-dragon, 2026-11-28): "defense", "hold", "progress" and "course" in the save, and in the casts
+  checksum text the zones, the runs, the Hold, the points, the run's wizards and the defense field (`|D...`), all in
+  `PlayModes`' slot like golf's. Until then they kept the places the world had written them at (`SaveAt`/`TextAt`, the
+  save head's `"defense": null`, the defense field's own checksum part), so the bytes stayed put; saves may break in
+  early access (D22), so the places went, and the contract is smaller.
 - **What the world asks as it runs** (each a virtual, answered by the first mode that takes it, or by any): `Tick()`
   (the Rest stage after the raiders), `StartMoment`, `Apply(DefenseCommand)`, `Apply(CourseCommand)`, `ZoneAgainst`
   (a spell zone against a cast), `ReadsStand` (the stand keeper's), and the hands': `HoldsBack` and `Opens` (what a
@@ -145,15 +156,31 @@ them is a Play change and never touches `World.Save.cs`. Nothing moved in the by
   takes them (as golf's are). `HoldTests.AWorldWithoutItsModesWontQuietlySkipTheHold` proves the first two, and
   `SaveTests.ASaveOfALoadIsTheSaveAgain` installs the modes on the loaded world before it saves again.
 
+## The dragon on it (slots-dragon, 2026-11-28)
+
+`Runtime/Dragon/` is `Chem.Play.Dragon` (its asmdef; `core/Chem.Play.Dragon`), on `Chemistry` alone, like golf:
+`DragonMode.cs` (what was `DragonSystem`), `Dragon.cs` (`DragonState`, `DragonPhase`) and `WorldDragon.cs` (`world.Dragon()`,
+`DragonFlights()`, `PassLine`, `BreathBox`, `CaughtByBreath`, `ShelteredFromBreath`: properties on the world before; a
+world without the dragon reads none). Its own assembly rather than `Chem.Play`'s because it shares nothing with the
+Hold and a dragon change should run only its tests (`runtime-dragon` runs `Chem.Play.Dragon.Tests` in full). It took
+four seams, each its own commit with its proof: its save off the audit key (its slot's `"dragon"`: its flights, then the
+flight while it flies; Sim's `"audit"` is only where the audit is, and `SaveFormat` went to 2), the late stage's steps,
+a mode's checksum part, and the audit's count (`Audited`); its command reaches it through `Apply(DragonCommand)`.
+
+What it does is unchanged: the flight's steps, stop points and tick order are the dragon stage's, and its breath and
+blows go through Sim's public members (`World.Freshen(cx, cy)`, `WriteEveryCell`, `ForgetLandStamps`, `Raiders`, the
+log). Sim keeps what a world is put back to (the start, `KeepStart`, the audit, `World.Freshen`, `ChunkFreshened`), the
+late stage, the rules' numbers (`DragonParams`, `sim.json` "dragon") and `DragonCommand` (a tick batch carries it).
+
+Who installs it, first, before the other modes: `ChemGrid.WithModes` (the game's worlds and the yard), `Desk.Fresh`
+(`core/Playtest.Text`), the rules MCP's rooms (`core/Rules.Mcp` and the game's chat server), `HoldRun`
+(`core/Hold.Runner`), and the tests that summon it (`DragonMode.Install(...)`). A world that doesn't install it has no
+dragon: a `DragonCommand` does nothing there, and the checksum has no "dragon" part. Some Sim, LandWorld, Lockstep,
+Play and golf tests summon it to reset a world, so their projects reference `Chem.Play.Dragon`; a dragon change gives
+them the smoke and CI's full run the rest.
+
 What stayed in Sim, and why:
 
-- **The dragon** (`DragonSystem`, `World.Dragon.cs`). Its save is one key with the change audit (`"audit"`:
-  `[flights, auditAt]`, then `"dragon"`), its tick is the resumable dragon stage (`RunDragon`: a few chunk resets a
-  tick, so `StepSome` can stop between them; no mode hook reaches inside a stage), its hash is a named part of every
-  join snapshot and lockstep checksum (`JoinSnapshot.PartNames` "dragon"), its summons come from the Sim audit (the
-  rules' `dragon.budget`), and every world has it, the rules MCP's rooms and any `new World` included: as a mode,
-  each of those would need it installed or would behave differently. Moving it means a stage hook, a hash place and a
-  split of the audit key, each its own change.
 - **The raiders** (`RaiderSystem`). About forty calls in twelve Sim files reach them: spells (`RaiderAt`,
   `DamageRaider`, `LandOnRaider`, `ApplyRaiderElement`, `Force`, `Hurl`, `ShoveRaider`, `BlastRaiders`), strikes,
   reactions, flashes, waves, boulders, machines, buildings, the dragon's breath and the Rest stage itself (a cell a

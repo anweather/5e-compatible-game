@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Dragon's tests (D22): its flight, its breath, its budget, its stop points, its save and its rules
+       (Chem.Tests.props's ChemTestsDragon). A dragon change runs these in full and the Unit smoke. -->
+  <Import Project="../Chem.Tests.props" />
+
+  <ItemGroup>
+    <Compile Include="@(ChemTestsDragon)" Link="Tests/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Chem.Shared.Tests/Chem.Shared.Tests.csproj" />
+    <ProjectReference Include="../Chem.Play.Dragon/Chem.Play.Dragon.csproj" />
+  </ItemGroup>
+</Project>

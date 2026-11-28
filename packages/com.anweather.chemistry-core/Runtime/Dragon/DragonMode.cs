@@ -1,33 +1,75 @@
-// The Dragon's flight (docs/BACKLOG.md 26; docs/design/architecture-review.md step 9, D9): the summons, a warning, long
-// passes over the valley, then leaving. Port of sandbox/src/dragon.ts, line for line; World.Dragon.cs says what a pass
-// puts back and keeps the starting state, the audit and the save. The path comes from the seed and the flight's number
-// through Sky.Hash, never from the world's random numbers, so a world keeps its RNG sequence whether the dragon comes or
-// not. The world owns one (World.DragonSystem) and runs it in the tick's dragon stage (World.RunDragon). It reads the
-// world's size, cells and audit; it writes its DragonState and flight count, the chunks it resets (World.Freshen), the
-// fires it snuffs, the raiders it knocks down and the log.
+// The Dragon (docs/BACKLOG.md 26), a world mode of its own (D22, docs/design/minigames.md; the Chem.Play.Dragon
+// assembly): the world reset as an event. A DragonCommand, or the changed-cell budget a mod set passed (the rules' 0 is
+// never, J-073), summons it: a warning, long passes over the valley, then leaving. Each pass sweeps a strip of chunks,
+// and every chunk its breath reaches goes back to the world's starting state (World.Freshen), a few a tick, in the
+// tick's late stage (LateStep), so StepSome can stop between them; whoever the breath catches is downed unless sheltered
+// (CaughtByBreath). Port of sandbox/src/dragon.ts, line for line (the sandbox has no chunk store, so there a chunk is
+// just its 64 x 64 cells, and all are active). The path comes from the seed and the flight's number through Sky.Hash,
+// never from the world's random numbers, so a world keeps its RNG sequence whether the dragon comes or not. Its slot is
+// "dragon" in the save (its flights, and the flight while it flies) and its own part of the checksum ("dragon"). It
+// uses only the core's public members: it reads the world's size, cells, start and audit (Audited), and writes its
+// DragonState and flight count, the chunks it resets, the fires it snuffs (WriteEveryCell), the raiders it knocks
+// down and the log. Install it on a world that should have it (DragonMode.Install): the game's, the tools', the
+// rules MCP's rooms; a world without it has no dragon.
 using System;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Newtonsoft.Json.Linq;
 
 namespace Chem
 {
-    public sealed class DragonSystem
+    public sealed class DragonMode : WorldMode
     {
         const uint PathSalt = 17;
 
         readonly World world;
 
-        internal DragonSystem(World world)
+        DragonMode(World world)
+            : base(world)
         {
             this.world = world;
         }
 
-        public DragonState State { get; internal set; }
+        public static World Install(World world)
+        {
+            if (world == null) throw new ArgumentNullException(nameof(world));
+            world.Install(new DragonMode(world));
+            return world;
+        }
 
-        public int Flights { get; internal set; }
+        public static DragonMode Of(World world) => world?.Mode<DragonMode>();
 
-        public void Apply(DragonCommand command)
+        public override WorldMode MadeFor(World world) => new DragonMode(world);
+
+        public override void SaveSlot(JObject save)
+        {
+            var d = State;
+            if (Flights == 0 && d == null) return;
+            var row = new JArray(Flights);
+            if (d != null)
+                foreach (var v in new JToken[] { (int)d.Phase, d.Until, d.AlongX, d.FromFar, d.Back, d.Pass, d.Passes, d.Travelled, d.Done }) row.Add(v);
+            save["dragon"] = row;
+        }
+
+        public override void LoadSlot(JObject save)
+        {
+            if (!(save?["dragon"] is JArray a)) return;
+            Flights = (int)a[0];
+            if (a.Count > 1) State = new DragonState { Phase = (DragonPhase)(int)a[1], Until = (int)a[2], AlongX = (bool)a[3], FromFar = (bool)a[4], Back = (bool)a[5], Pass = (int)a[6], Passes = (int)a[7], Travelled = (int)a[8], Done = (int)a[9] };
+        }
+
+        public DragonState State { get; private set; }
+
+        public int Flights { get; private set; }
+
+        public override bool Apply(DragonCommand command)
+        {
+            Summoned();
+            return true;
+        }
+
+        void Summoned()
         {
             world.FinishTick();
             if (!world.HasStart)
@@ -43,7 +85,13 @@ namespace Chem
             Summon();
         }
 
-        internal void Summon()
+        public override void Audited(int changed)
+        {
+            int budget = world.Rules.Sim.Dragon.Budget;
+            if (State == null && budget > 0 && changed > budget) Summon();
+        }
+
+        void Summon()
         {
             var p = world.Rules.Sim.Dragon;
             uint h = Sky.Hash(world.Seed, Flights, PathSalt);
@@ -115,7 +163,20 @@ namespace Chem
         }
 
 
-        internal void Fly()
+        public override bool LateStep(int at)
+        {
+            if (at == 0)
+            {
+                if (!world.HasStart) return false;
+                Fly();
+                return true;
+            }
+            return at <= world.Rules.Sim.Dragon.ChunksPerTick && FreshenNext();
+        }
+
+        public override void LateEnd() => EndPass();
+
+        void Fly()
         {
             var d = State;
             if (d == null) return;
@@ -160,7 +221,7 @@ namespace Chem
         void KnockDown()
         {
             int ticks = DownedTicks(world.Rules.Sim);
-            foreach (var r in world.RaiderSystem.List)
+            foreach (var r in world.Raiders)
             {
                 if (r.StatusOf(World.DownedStatus) > 0 || !CaughtByBreath(r.X, r.Y)) continue;
                 r.Status[World.DownedStatus] = ticks;
@@ -170,15 +231,14 @@ namespace Chem
 
         static int DownedTicks(SimParams s) => (int)Math.Floor(s.Downed.Seconds * s.TicksPerSecond);
 
-        internal bool FreshenNext()
+        bool FreshenNext()
         {
             var d = State;
             if (d == null || d.Phase != DragonPhase.Passes || d.Until != 0 || d.Done >= ChunksReached(d)) return false;
             int width = WidthOf(d), col = d.Done / width, row = StripOf(d) + d.Done % width;
             if (Backward(d)) col = ColsOf(d) - 1 - col;
-            var ch = world.FindChunk(d.AlongX ? col : row, d.AlongX ? row : col);
             d.Done++;
-            world.Freshen(ch);
+            world.Freshen(d.AlongX ? col : row, d.AlongX ? row : col);
             return true;
         }
 
@@ -190,7 +250,7 @@ namespace Chem
             return cols * WidthOf(d);
         }
 
-        internal void EndPass()
+        void EndPass()
         {
             var d = State;
             if (d == null || d.Phase != DragonPhase.Passes || d.Until != 0) return;
@@ -217,11 +277,21 @@ namespace Chem
             var sb = new StringBuilder();
             sb.Append(Flights.ToString(inv)).Append(':').Append(world.AuditAt.ToString(inv)).Append(':').Append(world.ChangedCount.ToString(inv));
             var d = State;
-            if (d != null)
-                sb.Append('|').Append(string.Join(":", new[] { (int)d.Phase, d.Until, d.AlongX ? 1 : 0, d.FromFar ? 1 : 0, d.Back ? 1 : 0, d.Pass, d.Passes, d.Travelled, d.Done }.Select(n => n.ToString(inv))));
+            if (d != null) sb.Append('|').Append(StateText(d));
             return sb.ToString();
         }
 
-        public string Hash() => Fnv1a.Hash(Text());
+        public override string PartName => "dragon";
+
+        public override string PartText()
+        {
+            if (!world.HasStart) return "";
+            var inv = CultureInfo.InvariantCulture;
+            var d = State;
+            return d == null ? Flights.ToString(inv) : Flights.ToString(inv) + "|" + StateText(d);
+        }
+
+        static string StateText(DragonState d) =>
+            string.Join(":", new[] { (int)d.Phase, d.Until, d.AlongX ? 1 : 0, d.FromFar ? 1 : 0, d.Back ? 1 : 0, d.Pass, d.Passes, d.Travelled, d.Done }.Select(n => n.ToString(CultureInfo.InvariantCulture)));
     }
 }

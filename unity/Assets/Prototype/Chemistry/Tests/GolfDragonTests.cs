@@ -18,8 +18,8 @@ namespace Chem.Tests
 
         static void FlyOut(World w)
         {
-            for (int i = 0; w.Dragon != null && i < 20000; i++) w.Step();
-            Assert.That(w.Dragon, Is.Null, "the dragon should have left");
+            for (int i = 0; w.Dragon() != null && i < 20000; i++) w.Step();
+            Assert.That(w.Dragon(), Is.Null, "the dragon should have left");
         }
 
         sealed class Stripes : IChunkSource
@@ -36,7 +36,7 @@ namespace Chem.Tests
         [Test]
         public void PlayAreasComeBackAsBuilt()
         {
-            var w = GolfMode.Install(new World(R, 64, 64, 2));
+            var w = GolfMode.Install(DragonMode.Install(new World(R, 64, 64, 2)));
             w.ApplyGolf(new GolfCommand(5, 5, 20, 5));
             w.At(30, 30).T = "gate";
             w.At(32, 30).T = "wheel";
@@ -63,7 +63,7 @@ namespace Chem.Tests
         public void ASaveMidFlightLoadsAndGoesOnTheSame()
         {
             var source = new Stripes();
-            var w = GolfMode.Install(new World(R, 192, 128, 5));
+            var w = GolfMode.Install(DragonMode.Install(new World(R, 192, 128, 5)));
             w.MakeFrom(source);
             w.ApplyGolf(new GolfCommand(5, 5, 20, 5));
             w.KeepStart();
@@ -73,13 +73,13 @@ namespace Chem.Tests
             w.ApplyDragon(new DragonCommand());
             Run(w, R.Sim.Dragon.WarningTicks + 30);
             string save = w.Save(source);
-            var back = GolfMode.Install(World.Load(save, R, source));
-            Assert.That(back.DragonSystem.Text(), Is.EqualTo(w.DragonSystem.Text()));
+            var back = GolfMode.Install(DragonMode.Install(World.Load(save, R, source)));
+            Assert.That(DragonMode.Of(back).Text(), Is.EqualTo(DragonMode.Of(w).Text()));
             Assert.That(back.Save(source), Is.EqualTo(save));
             FlyOut(w);
             FlyOut(back);
             Assert.That(back.CellHash(), Is.EqualTo(w.CellHash()));
-            Assert.That(back.DragonSystem.Text(), Is.EqualTo(w.DragonSystem.Text()));
+            Assert.That(DragonMode.Of(back).Text(), Is.EqualTo(DragonMode.Of(w).Text()));
             Assert.That(back.Golf().Strokes, Is.EqualTo(0), "the ball as built came through the save");
         }
     }

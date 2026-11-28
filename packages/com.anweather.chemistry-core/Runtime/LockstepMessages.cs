@@ -6,7 +6,7 @@
 // - Join / Resync (peer to host): send me a snapshot (Join: I've just come; Resync: I've desynced).
 // - Intent (peer to host): a command asked for, on a channel, with its input delay.
 // - Batch (host to all): a tick's batch, every channel's commands in it, in the channels' order.
-// - Hash (host to all): a hash window's parts (JoinSnapshot.PartNames), each FNV-1a 64 of its string, then the chunks
+// - Hash (host to all): a hash window's parts (JoinSnapshot.PartNamesOf: the Sim's parts, then each mode's), each FNV-1a 64 of its string, then the chunks
 //   whose hash changed in the window (World.RefreshChunkHashes): x, y and the hash with bit 32 set, or 0 for none.
 // - Snapshot (host to a joiner): the net tick it was taken at, the host's tick then, the last reset's tick and the
 //   snapshot's text (JoinSnapshot.Text); the batches after it follow.

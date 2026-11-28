@@ -275,7 +275,7 @@ namespace Chem
             LandMoved?.Invoke(s.X, s.Y, s.Bound);
         }
 
-        internal void ForgetLandStamps()
+        public void ForgetLandStamps()
         {
             for (int k = landStamps.Count - 1; k >= 0; k--) TakeStamp(landStamps[k]);
             acts.RemoveAll(a => a.Land != null);

@@ -1,7 +1,7 @@
 using Chem;
 using UnityEngine;
 
-// Where the dragon is drawn, as a sum on the core's flight (World.Dragon): the view
+// Where the dragon is drawn, as a sum on the core's flight (World.Dragon()): the view
 // keeps no flight of its own, so every peer sees the same dragon, a late joiner too.
 // The core says what the breath does; everything else here is the show, in cells and
 // metres above the ground. The sim runs at 6 ticks a second, so a pose takes the
@@ -58,7 +58,7 @@ public static class DragonFlight
 
     public static float Darkness(World world)
     {
-        var d = world.Dragon;
+        var d = world.Dragon();
         if (d == null) return 0f;
         var p = world.Rules.Sim.Dragon;
         return d.Phase switch
@@ -72,7 +72,7 @@ public static class DragonFlight
 
     public static Pose At(World world, float tickFraction, Vector2 perch)
     {
-        var d = world.Dragon;
+        var d = world.Dragon();
         if (d == null) return default;
         var p = world.Rules.Sim.Dragon;
         float length = d.AlongX ? world.W : world.H, wide = d.AlongX ? world.H : world.W;
@@ -127,7 +127,7 @@ public static class DragonFlight
 
     static float RollAt(World world, DragonState d, float t)
     {
-        uint h = Sky.Hash(world.Seed, d.Pass, RollSalt + (uint)world.DragonFlights);
+        uint h = Sky.Hash(world.Seed, d.Pass, RollSalt + (uint)world.DragonFlights());
         if (h % NoRollOneIn == 0u) return 0f;
         return Mathf.SmoothStep(0f, (h & 8u) == 0u ? 360f : -360f, Mathf.InverseLerp(RollFrom, RollTo, t));
     }

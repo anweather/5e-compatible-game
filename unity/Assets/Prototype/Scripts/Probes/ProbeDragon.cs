@@ -75,7 +75,7 @@ public class DragonProbe : ProbeScenario
             grid.ChunkFreshened -= freshened.Add;
         }
         damage.Checked();
-        Check("no_dragon_after", World.Dragon == null && World.DragonFlights == 1, $"flights {World.DragonFlights}");
+        Check("no_dragon_after", World.Dragon() == null && World.DragonFlights() == 1, $"flights {World.DragonFlights()}");
         p.WarningTicks = realWarning;
         yield return ResetButton();
         Check("no_console_errors", Result.Console.ErrorCount == 0, $"{Result.Console.ErrorCount} errors");
@@ -99,7 +99,7 @@ public class DragonProbe : ProbeScenario
         float sunBefore = sky.sun.intensity, ambientBefore = RenderSettings.ambientIntensity;
         int mark = ConsoleMark;
         WizardHud.ResetYard();
-        Check("r_summons_it", World.Dragon?.Phase == DragonPhase.Warning, $"phase {World.Dragon?.Phase}, flights {World.DragonFlights}");
+        Check("r_summons_it", World.Dragon()?.Phase == DragonPhase.Warning, $"phase {World.Dragon()?.Phase}, flights {World.DragonFlights()}");
         float started = Time.time;
         yield return ThroughTheWarning(started);
         Check("sky_darkens", sky.Menace > 0.3f && sky.sun.intensity < sunBefore * 0.9f, $"menace {sky.Menace:0.00}, sun {sunBefore:0.00} to {sky.sun.intensity:0.00}");
@@ -112,9 +112,9 @@ public class DragonProbe : ProbeScenario
         StartCoroutine(WatchTheStream());
         StartCoroutine(WatchTheFit());
         int staged = -1;
-        while (World.Dragon != null && Time.time - started < MostSeconds)
+        while (World.Dragon() != null && Time.time - started < MostSeconds)
         {
-            var d = World.Dragon;
+            var d = World.Dragon();
             if (d.Phase == DragonPhase.Passes && d.Until == 0 && d.Travelled > 0 && d.Pass != staged)
             {
                 staged = d.Pass;
@@ -126,7 +126,7 @@ public class DragonProbe : ProbeScenario
         Metric("fastest_shown_m_s", fastest);
         float pace = QuickSpeed * World.Rules.Sim.TicksPerSecond * grid.cellSize;
         Check("flies_smoothly", fastest < pace * 4f, $"at most {fastest:0} m/s on a pass of {pace:0} m/s: no jumps between ticks");
-        Check("flight_ended", World.Dragon == null, $"{Time.time - started:0} s");
+        Check("flight_ended", World.Dragon() == null, $"{Time.time - started:0} s");
         Check("breath_was_drawn", view.Breath != null && lookFrames.Count > 0, $"{lookFrames.Count} frames looked at");
         Check("stream_on_while_breathing", breathingFrames > 0 && litFrames >= breathingFrames * 0.95f, $"{litFrames} of {breathingFrames} frames of breath");
         Check("stream_stops_when_not_breathing", litWhenNot == 0 && turningFrames > 0 && leavingFrames > 0,
@@ -158,7 +158,7 @@ public class DragonProbe : ProbeScenario
     IEnumerator ThroughTheWarning(float started)
     {
         bool seen = false, shot = false;
-        while (World.Dragon?.Phase == DragonPhase.Warning && Time.time - started < MostSeconds)
+        while (World.Dragon()?.Phase == DragonPhase.Warning && Time.time - started < MostSeconds)
         {
             seen |= view.Seen;
             if (!shot && sky.Menace > 0.6f)
@@ -175,7 +175,7 @@ public class DragonProbe : ProbeScenario
     {
         if (!open) yield return InTheOpen(result => open = result);
         else if (!sheltered) yield return Sheltered(result => sheltered = result);
-        else if (lookFrames.Count == 0 && World.Dragon.Pass > 1) yield return LookAndShoot();
+        else if (lookFrames.Count == 0 && World.Dragon().Pass > 1) yield return LookAndShoot();
     }
 
     IEnumerator LookAndShoot()
@@ -203,7 +203,7 @@ public class DragonProbe : ProbeScenario
 
     void TheFit(DragonParams p)
     {
-        var d = World.Dragon;
+        var d = World.Dragon();
         var flat = Vector3.ProjectOnPlane(view.Way, Vector3.up).normalized;
         var mouth = view.Mouth;
         var lands = view.Breath.StreamAt(1f);
@@ -323,10 +323,10 @@ public class DragonProbe : ProbeScenario
     IEnumerator WatchTheStream()
     {
         var frameEnd = new WaitForEndOfFrame();
-        while (World.Dragon != null)
+        while (World.Dragon() != null)
         {
             yield return frameEnd;
-            if (World.Dragon != null && view.Breath != null) NoteTheStream(World.Dragon, view.Breath);
+            if (World.Dragon() != null && view.Breath != null) NoteTheStream(World.Dragon(), view.Breath);
         }
     }
 
@@ -355,15 +355,15 @@ public class DragonProbe : ProbeScenario
         var pad = InputSystem.AddDevice<Gamepad>("Reset pad");
         try
         {
-            int flights = World.DragonFlights;
+            int flights = World.DragonFlights();
             var was = grid;
             InputSystem.QueueStateEvent(pad, new GamepadState(GamepadButton.Select));
             yield return Wait(TapSeconds);
             InputSystem.QueueStateEvent(pad, new GamepadState());
             yield return Wait(TapSeconds);
-            Check("reset_tap_summons", World.DragonFlights == flights + 1 && World.Dragon?.Phase == DragonPhase.Warning, $"flights {flights} to {World.DragonFlights}, phase {World.Dragon?.Phase}");
+            Check("reset_tap_summons", World.DragonFlights() == flights + 1 && World.Dragon()?.Phase == DragonPhase.Warning, $"flights {flights} to {World.DragonFlights()}, phase {World.Dragon()?.Phase}");
             yield return Wait(RebuildSeconds + TapSeconds);
-            Check("reset_tap_rebuilds_nothing", grid != null && grid == was && World.Dragon != null, "the same world, the flight still on");
+            Check("reset_tap_rebuilds_nothing", grid != null && grid == was && World.Dragon() != null, "the same world, the flight still on");
             DontDestroyOnLoad(gameObject);
             float pressed = Time.unscaledTime;
             InputSystem.QueueStateEvent(pad, new GamepadState(GamepadButton.Select));
@@ -373,7 +373,7 @@ public class DragonProbe : ProbeScenario
             Metric("reset_held_s", held);
             bool rebuilt = was == null;
             if (rebuilt) yield return TheNewYard();
-            Check("reset_hold_rebuilds", rebuilt && held >= RebuildSeconds - TapSeconds && World.Dragon == null && World.DragonFlights == 0, $"after {held:0.0} s: scene reloaded {rebuilt}, flights {(rebuilt ? World.DragonFlights : -1)}");
+            Check("reset_hold_rebuilds", rebuilt && held >= RebuildSeconds - TapSeconds && World.Dragon() == null && World.DragonFlights() == 0, $"after {held:0.0} s: scene reloaded {rebuilt}, flights {(rebuilt ? World.DragonFlights() : -1)}");
         }
         finally
         {
@@ -398,10 +398,10 @@ public class DragonProbe : ProbeScenario
         var frameEnd = new WaitForEndOfFrame();
         var tips = view.GetComponentsInChildren<Transform>(true).Where(t => t.name.EndsWith("_end", System.StringComparison.Ordinal)).ToList();
         Check("tips_found", tips.Count > 0, $"{tips.Count} bones");
-        while (World.Dragon != null)
+        while (World.Dragon() != null)
         {
             yield return frameEnd;
-            var d = World.Dragon;
+            var d = World.Dragon();
             if (d?.Phase != DragonPhase.Passes || !view.Seen || staging) continue;
             float gap = tips.Min(t => t.position.y - LandAt(t.position));
             mostRoll = Mathf.Max(mostRoll, Mathf.Abs(DragonFlight.At(World, 0f, Vector2.zero).Roll));
@@ -430,10 +430,10 @@ public class DragonProbe : ProbeScenario
     {
         var was = view.ShownAt;
         var frameEnd = new WaitForEndOfFrame();
-        while (World.Dragon != null)
+        while (World.Dragon() != null)
         {
             yield return frameEnd;
-            var d = World.Dragon;
+            var d = World.Dragon();
             bool flying = d != null && d.Phase == DragonPhase.Passes && d.Until == 0 && d.Travelled > 0;
             if (flying && view.Seen && !staging && Time.unscaledDeltaTime < 0.1f) fastest = Mathf.Max(fastest, (view.ShownAt - was).magnitude / Mathf.Max(Time.deltaTime, 0.001f));
             was = view.ShownAt;
@@ -442,10 +442,10 @@ public class DragonProbe : ProbeScenario
 
     IEnumerator WatchThePerch()
     {
-        while (World.Dragon != null && !view.Perched) yield return null;
+        while (World.Dragon() != null && !view.Perched) yield return null;
         Check("lands_to_roar", view.Perched, "it stands on the mountain as it leaves");
         yield return Wait(0.8f);
-        if (World.Dragon == null) yield break;
+        if (World.Dragon() == null) yield break;
         var ground = grid.GroundAt(view.ShownAt);
         Metric("perch_above_ground_m", view.ShownAt.y - ground);
         Metric("perch_lowest_below_it_m", view.ShownAt.y - view.Extent.min.y);
@@ -463,7 +463,7 @@ public class DragonProbe : ProbeScenario
 
     (Vector3 eye, Vector3 at) LookAtTheBreath()
     {
-        var d = World.Dragon;
+        var d = World.Dragon();
         World.BreathBox(out int x0, out int y0, out int x1, out int y1);
         int mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
         var way = new Vector2(d.AlongX ? 1 : 0, d.AlongX ? 0 : 1) * (World.PassLine(d, d.Pass).back ? -1 : 1);
@@ -482,7 +482,7 @@ public class DragonProbe : ProbeScenario
         {
             yield return null;
             frames.Add(Time.unscaledDeltaTime * 1000f);
-            if (shot || World.Dragon == null || Time.time < until - LookSeconds * 0.5f) continue;
+            if (shot || World.Dragon() == null || Time.time < until - LookSeconds * 0.5f) continue;
             shot = true;
             Shot("breath");
         }
@@ -490,7 +490,7 @@ public class DragonProbe : ProbeScenario
 
     (int x, int y)? AheadOfTheBreath(int ahead, System.Func<int, int, bool> good)
     {
-        var d = World.Dragon;
+        var d = World.Dragon();
         if (!World.BreathBox(out int x0, out int y0, out int x1, out int y1)) return null;
         bool alongX = d.AlongX, back = World.PassLine(d, d.Pass).back;
         var (from, to, first, last) = alongX ? (x0, x1, y0, y1) : (y0, y1, x0, x1);
@@ -512,9 +512,9 @@ public class DragonProbe : ProbeScenario
 
     IEnumerator WaitForTheBreath(int pass, int x, int y, System.Action<bool> caught)
     {
-        while (World.Dragon?.Pass == pass && !World.BreathBox(out _, out _, out _, out _)) yield return null;
+        while (World.Dragon()?.Pass == pass && !World.BreathBox(out _, out _, out _, out _)) yield return null;
         bool down = false;
-        while (World.Dragon?.Pass == pass && !down)
+        while (World.Dragon()?.Pass == pass && !down)
         {
             down = vitals.IsDown;
             if (!Passed(x, y)) { yield return null; continue; }
@@ -525,7 +525,7 @@ public class DragonProbe : ProbeScenario
 
     bool Passed(int x, int y)
     {
-        var d = World.Dragon;
+        var d = World.Dragon();
         if (d == null || !World.BreathBox(out int x0, out int y0, out int x1, out int y1)) return true;
         bool back = World.PassLine(d, d.Pass).back;
         int at = d.AlongX ? x : y, from = d.AlongX ? x0 : y0, to = d.AlongX ? x1 : y1;
@@ -537,7 +537,7 @@ public class DragonProbe : ProbeScenario
         var cell = AheadOfTheBreath(Ahead, (x, y) => Walkable(x, y) && World.At(x, y).T == TerrainIds.Grass && !World.ShelteredFromBreath(x, y));
         if (cell is not { } at) yield break;
         PlaceCell(at.x, at.y);
-        int pass = World.Dragon.Pass, mark = ConsoleMark;
+        int pass = World.Dragon().Pass, mark = ConsoleMark;
         Metric("open_cell_x", at.x);
         Metric("open_cell_y", at.y);
         yield return WaitForTheBreath(pass, at.x, at.y, r => done(r));
@@ -555,7 +555,7 @@ public class DragonProbe : ProbeScenario
         var cell = AheadOfTheBreath(Ahead, (x, y) => Walkable(x, y) && World.ShelteredFromBreath(x, y));
         if (cell is not { } at) yield break;
         PlaceCell(at.x, at.y);
-        int pass = World.Dragon.Pass;
+        int pass = World.Dragon().Pass;
         var here = grid.CellAt(wizard.transform.position);
         yield return WaitForTheBreath(pass, at.x, at.y, down => done(!down && here == new Vector2Int(at.x, at.y)));
         Check("breath_spares_the_sheltered", !vitals.IsDown, $"at {at}, standing on {here}, on {World.At(at.x, at.y)?.T}, down {vitals.IsDown}");
