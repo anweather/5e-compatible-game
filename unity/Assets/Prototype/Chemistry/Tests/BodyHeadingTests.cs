@@ -104,6 +104,31 @@ namespace Chem.Tests
         }
 
         [Test]
+        public void AMovingBodyKeepsItsChunksActiveWithNoOneNear()
+        {
+            var w = new World(ChemistryTests.R, 6 * Chunks.Size, Chunks.Size, 1, "dirt");
+            var t = new Thrower(w);
+            w.Install(t);
+            var planner = new ChunkPlanner();
+            var far = new[] { (10, 10) };
+            void Tick()
+            {
+                ChunkStreaming.Apply(w, planner.Plan(w, far));
+                w.Step();
+            }
+            for (int i = 0; i < 3; i++) Tick();
+            Assert.That(w.IsActive(4, 0) || w.IsActive(5, 0), Is.False, "out of the character's reach, nothing keeps them");
+            (t.Ball.X, t.Ball.Y) = (150, 20);
+            t.Steps = 4;
+            t.Ball.Launch(1, 0, 200, 0);
+            for (int i = 0; i < 60 && t.Ball.Moving; i++) Tick();
+            Assert.That((t.Ball.X, t.Stops), Is.EqualTo((350, 1)), "across three chunk borders, none of them near the character");
+            Assert.That(w.IsActive(5, 0), "the ball's chunk is active");
+            for (int i = 0; i < 2000 && w.IsActive(5, 0); i++) Tick();
+            Assert.That(w.IsActive(5, 0), Is.False, "at rest, its chunks go when nothing else keeps them");
+        }
+
+        [Test]
         public void AHeadingIsHeldInBoundsAndNeedsAWay()
         {
             var b = new Body();

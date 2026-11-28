@@ -2,7 +2,7 @@
 // casts stamped for that tick, and the effects physics props had on cells
 // (Effects.cs: a barrel's blast, a lantern's spill), which the host saw and
 // stamped like casts, defense commands (the defense field's start,
-// Defense.cs), players' combo input (Combos.cs), the dragon's summons (DragonSystem.cs), room commands (World.Room.cs), unarmed strikes (World.Strike.cs) and the world modes' commands (WorldWorldModeCommand.cs). Solo play runs one per tick; online the host
+// Defense.cs), players' combo input (Combos.cs), the dragon's summons (DragonSystem.cs), room commands (World.Room.cs), unarmed strikes (World.Strike.cs) and the world modes' commands (WorldModeCommand.cs). Solo play runs one per tick; online the host
 // stamps them and every machine runs the same batches in the same order
 // (NetChem), and a late joiner rebuilds them from the host's history
 // (Timeline) and replays from tick 0. Running a batch is the same code in all

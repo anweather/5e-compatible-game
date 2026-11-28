@@ -1,13 +1,16 @@
 // The world's modes and their bodies (D22, docs/design/minigames.md). The installed modes, in install order, and the
 // places the world calls them: their slots in the save, the casts checksum text and the dragon's start; a map laid; a
 // chunk the dragon put back; a spell striking or landing on a body; acts of a kind the world doesn't know; a mode
-// command (WorldWorldModeCommand.cs), to the first mode that takes it. A world loads before its modes are installed, so it keeps
-// the save it read until the first tick and gives each mode its part as it's installed. The bodies' step is golf's ball's, line for line from sandbox/src/golf.ts: each tick, after
-// the boulders, a moving body of each mode (modes in install order, a mode's bodies in its order) moves when its time
-// comes, a cell at a time, as many as its mode's BodySteps, along its heading if it has one (Body.Next) or its Dir. In
-// the air it carries over water and hills and turns back off what blocks it; on the ground it rolls on, paying a cell
-// and the climb, getting the drop back, turns back off rock (a cell of roll lost) and runs on downhill the four ways
-// when it slows. It keeps to active cells in bounds that its mode lets it into. All whole numbers.
+// command (WorldModeCommand.cs), to the first mode that takes it. A world loads before its modes are installed, so it
+// keeps the save it read until the first tick and gives each mode its part as it's installed. The bodies' step is
+// golf's ball's, grown from sandbox/src/golf.ts: each tick, after the boulders, a moving body of each mode (modes in
+// install order, a mode's bodies in its order) moves when its time comes, a cell at a time, as many as its mode's
+// BodySteps, along its heading if it has one (Body.Next) or its Dir. In the air it carries over water and hills and
+// turns back off what blocks it; on the ground it rolls on, paying a cell and the climb, getting the drop back, turns
+// back off rock (a cell of roll lost) and runs on downhill the four ways when it slows. It keeps to active cells in
+// bounds that its mode lets it into. A body that's moving keeps the chunks round it active as a character does
+// (WithMovingBodies, which the chunk plans add to the characters they're given), so a long drive never runs off the
+// active land. All whole numbers.
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
@@ -84,6 +87,19 @@ namespace Chem
             foreach (var m in installed)
                 if (m.KnowsAct(kind, what)) return m;
             return null;
+        }
+
+        public IReadOnlyList<(int x, int y)> WithMovingBodies(IReadOnlyList<(int x, int y)> characters)
+        {
+            List<(int x, int y)> all = null;
+            foreach (var m in installed)
+                foreach (var b in m.Bodies)
+                {
+                    if (!b.Moving || !m.BodyMoves(b)) continue;
+                    all ??= new List<(int x, int y)>(characters ?? Array.Empty<(int x, int y)>());
+                    all.Add((b.X, b.Y));
+                }
+            return all ?? characters;
         }
 
         public void ApplyMode(ModeCommand command)
