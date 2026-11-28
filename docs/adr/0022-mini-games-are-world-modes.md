@@ -35,8 +35,11 @@
   places they had in the save and the checksums (`SaveAt`, `TextAt`), and the hooks the world asks the Hold as it runs
   (its tick, a moment, the commands, zones, stands, a run's locks and picks) are on `WorldMode`. The raiders and the
   dragon stay in Sim (`docs/design/minigames.md`, "The Hold on it").
+- **Saves may break (Andrew, 2026-11-28: "Totally ok to kill all saves. Early access and I've only been playing"):**
+  keeping old saves loadable is not a constraint while the game is in early access. A change may move bytes, drop
+  `SaveAt`/`TextAt` or change the save's shape; it still keeps every peer's checksums equal and the goldens explained.
 - **Reopen if:** a mode needs to act inside a stage the hooks don't reach (add the hook to the contract, as its own
-  change with its proof); a save-format change is wanted (Andrew's call); or two modes start needing each other's
+  change with its proof); or two modes start needing each other's
   state.
 - **Sources:** `docs/design/minigames.md`; `docs/design/architecture-review.md` step 9; golf's move experiment
   (2026-11-27).
