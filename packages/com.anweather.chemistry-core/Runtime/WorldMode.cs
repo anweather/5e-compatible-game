@@ -87,6 +87,12 @@ namespace Chem
         {
         }
 
+        public virtual bool LateStep(int at) => false;
+
+        public virtual void LateEnd()
+        {
+        }
+
         public virtual bool StartMoment(string id) => false;
 
         public virtual bool Apply(DefenseCommand command) => false;

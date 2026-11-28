@@ -2,7 +2,7 @@
 // or the changed-cell budget a mod set passed (the rules' 0 is never, J-073), starts a flight: a warning, long passes
 // over the valley, then leaving. Each pass sweeps a strip of chunks, and every
 // chunk its breath reaches goes back to the starting state, a few a tick, in
-// the tick's own stage (TickStage.Dragon), so StepSome can stop between them.
+// the tick's late stage (TickStage.Late, the dragon's LateStep), so StepSome can stop between them.
 // Whoever the breath catches is downed unless sheltered (CaughtByBreath).
 //
 // The path comes from the seed and the flight's number through Sky.Hash, never
@@ -153,27 +153,25 @@ namespace Chem
             }
         }
 
-        bool RunDragon()
+        bool RunLate()
         {
-            if (stagePos == 0)
-            {
-                LandFloating();
-                if (startSource == null) return true;
-                DragonSystem.Fly();
-                stagePos = 1;
-                return false;
-            }
-            if (stagePos <= Rules.Sim.Dragon.ChunksPerTick && DragonSystem.FreshenNext())
-            {
-                stagePos++;
-                return false;
-            }
-            DragonSystem.EndPass();
+            if (lateMode == 0 && stagePos == 0) LandFloating();
+            for (; lateMode <= installed.Count; lateMode++, stagePos = 0)
+                if (LateMode(lateMode).LateStep(stagePos))
+                {
+                    stagePos++;
+                    return false;
+                }
+            DragonSystem.LateEnd();
+            foreach (var m in installed) m.LateEnd();
+            if (startSource == null) return true;
             AuditNext();
             int budget = Rules.Sim.Dragon.Budget;
             if (DragonSystem.State == null && budget > 0 && ChangedCount > budget) DragonSystem.Summon();
             return true;
         }
+
+        WorldMode LateMode(int i) => i == 0 ? DragonSystem : installed[i - 1];
 
         internal void Freshen(Chunk ch)
         {

@@ -136,7 +136,20 @@ namespace Chem
         }
 
 
-        internal void Fly()
+        public override bool LateStep(int at)
+        {
+            if (at == 0)
+            {
+                if (!world.HasStart) return false;
+                Fly();
+                return true;
+            }
+            return at <= world.Rules.Sim.Dragon.ChunksPerTick && FreshenNext();
+        }
+
+        public override void LateEnd() => EndPass();
+
+        void Fly()
         {
             var d = State;
             if (d == null) return;
@@ -191,7 +204,7 @@ namespace Chem
 
         static int DownedTicks(SimParams s) => (int)Math.Floor(s.Downed.Seconds * s.TicksPerSecond);
 
-        internal bool FreshenNext()
+        bool FreshenNext()
         {
             var d = State;
             if (d == null || d.Phase != DragonPhase.Passes || d.Until != 0 || d.Done >= ChunksReached(d)) return false;
@@ -211,7 +224,7 @@ namespace Chem
             return cols * WidthOf(d);
         }
 
-        internal void EndPass()
+        void EndPass()
         {
             var d = State;
             if (d == null || d.Phase != DragonPhase.Passes || d.Until != 0) return;

@@ -81,6 +81,55 @@ namespace Chem.Tests
             Assert.That(w.CellHash(), Is.EqualTo(reference.CellHash()));
         }
 
+        sealed class Thrice : WorldMode
+        {
+            public readonly List<int> Steps = new List<int>();
+            public int Ends;
+
+            public Thrice(World world)
+                : base(world)
+            {
+            }
+
+            public override WorldMode MadeFor(World world) => new Thrice(world);
+
+            public override bool LateStep(int at)
+            {
+                if (at >= 3) return false;
+                Steps.Add(at);
+                return true;
+            }
+
+            public override void LateEnd() => Ends++;
+        }
+
+        const int LateStage = 8;
+
+        [Test]
+        public void EachOfAModesLateStepsEndsASlice()
+        {
+            static int Slices(World w)
+            {
+                int late = 0;
+                bool done;
+                do
+                {
+                    if (w.TickStageNumber == LateStage) late++;
+                    done = w.StepSome(() => true);
+                }
+                while (!done);
+                return late;
+            }
+            var plain = new World(R, 16, 16, 1);
+            Assert.That(Slices(plain), Is.EqualTo(1), "a world with no late steps ends its late stage in one slice");
+            var w = new World(R, 16, 16, 1);
+            var m = new Thrice(w);
+            w.Install(m);
+            Assert.That(Slices(w), Is.EqualTo(4), "a stop after each step, then the stage's end");
+            Assert.That(m.Steps, Is.EqualTo(new[] { 0, 1, 2 }));
+            Assert.That(m.Ends, Is.EqualTo(1));
+        }
+
         [Test]
         public void TickBatchesLandBetweenWholeTicks()
         {
