@@ -38,7 +38,7 @@ A club's flight is golf's rules, `rules/sim.json` `golf.clubs.<item id>`, whole 
 
 | club | `carry` | `roll` | `air` | `loft` |
 |---|---|---|---|---|
-| `golf-driver` | 48 (72 m) | 16 | 4 | 12 |
+| `golf-driver` | 120 (180 m) | 20 (30 m) | 4 | 16 |
 | `golf-wedge` | 20 (30 m) | 2 | 2 | 24 |
 | `golf-putter` | 0 | 16 | 0 | 0 |
 
@@ -55,13 +55,22 @@ it). They were added to the base `sim.json` by hand, as every golf number before
 the rules MCP's `tune` changes existing `sim` numbers but can't add new ones. Golf reads them from the rules in force
 through `Rules.ToJson()` (`GolfClubs.Of`, cached per rules on the mode), so `GolfParams` in Sim's `RuleModes.cs` didn't
 change; a `Rules.Section(name)` read would be cheaper, a small Rules change left for when another mode wants it. `Rules.Check` holds them (each is a
-number from 0) and `tune` can change them from now on, e.g. `tune golf.clubs.golf-driver.carry 64`.
+number from 0) and `tune` can change them from now on, e.g. `tune golf.clubs.golf-driver.carry 140`.
 
-So the driver at full power carries 72 m and runs on 24 m, the wedge drops 30 m out and stops within 3 m, the putter
-rolls up to 24 m and less up a slope. That is short of a real driver (200 m and more): a ball that leaves the active
-chunks is out of bounds, and a character's reach keeps 2 chunks (128 cells) round it active, so 64 cells is safe from
-where the shooter stands. **Open question for Andrew: farther drives need the ball to keep its own chunks active (a
-ball with a reach), a Sim change.**
+So the driver at full power carries 180 m and runs on 30 m (210 m, a decent amateur drive; 5 s in the air at 4 cells
+a tick), the wedge drops 30 m out and stops within 3 m, the putter rolls up to 24 m and less up a slope. All distances
+are straight-line cells (1.5 m), whatever the aim (below).
+
+**A ball keeps its own chunks active** (Andrew, 2026-11-28: "Sim keeps the ball active"). The first cut capped the
+drive at 64 cells, because a ball leaving the active chunks was out of bounds and only a character's reach kept chunks
+active. Now every moving body counts as a character for the chunk plan (`World.WithMovingBodies`, added by
+`ChunkPlanner.Plan` and `ChunkStreaming.Plan` to the characters they're given), with the same reach and keep, so a drive
+or a frisbee keeps the land ahead of it active with nobody near and lets it go once it rests. It's deterministic and in
+the checksum where chunk activity always is: the plan is made on the host (or in solo) from the world's own body state
+and travels as chunk switches (`TickBatch.Chunks`), which every peer and joiner applies at the same tick; the body
+itself is in its mode's slot. Out of bounds for a player's ball is now the world's edge or land that isn't there (not
+active, which a moving ball's own reach prevents); water is a lost ball as before. The open world's planner
+(`OpenWorldPlanner`, by layer) doesn't add bodies yet: golf is played on bounded maps.
 
 ## Commands: mode commands on their own channel
 
@@ -89,8 +98,8 @@ Golf's commands (`GolfCommands` builds them; mode "golf"):
 A refused command (not their ball, a ball still moving, an unknown club, a cell under water) changes nothing and says
 why in the log once, so every peer refuses it the same. **Addressing** the ball (the "tee up" button) is the view's
 stance and isn't a command: it changes nothing shared. Where the shooter stands isn't checked (as a cast's cell isn't):
-the view only offers a shot within reach of the ball. **Open question: should the core check the shooter's stand is
-within a few cells of the ball?** It can (`world.Stands`), at the cost of a stand on every peer before every shot.
+the view only offers a shot within reach of the ball. **Default, not yet asked: no check that the shooter stands near
+the ball.** The core could check it (`world.Stands`), at the cost of a stand on every peer before every shot.
 
 ## The ball's flight: bodies get a heading and steps
 
@@ -109,9 +118,13 @@ they're a Sim body feature in their own commit (`feat(sim): bodies on a heading`
   `golf.rollSteps` on the ground, for a club-hit ball, and 1 for a nudged one. Each step is the old step, so a ball
   checks the water, the holes and the bounds at every cell it passes.
 
-Distances are counted in steps, so a diagonal shot goes about 1.4 times as far in metres as a straight one. **Open
-question: should the carry and roll be paid in metres (a diagonal step costing 3 against a straight step's 2)?** It's a
-small change in the body's step, left for now so the ground roll's costs (the climb, the drop) stay as they are.
+**Distances are metres** (Andrew, 2026-11-28: "measure in metres"). A heading launch's roll and carry are given in
+cells of straight-line distance and converted once, at launch, into the line's steps: steps = round(cells × the
+heading's longer side / its length), whole numbers only (`Body.StepsFor`: an integer square root, then rounded), so 10
+cells' roll is 10 steps east, 7 steps north-east (9.9 cells) and 9 steps of a two-by-one line (10.06 cells). I changed
+the carry budget, not the stepping: the step stays one cell of the line, so the ground's costs (a cell and the climb a
+step, the drop paid back) and every check at each cell are as they were, and the conversion is one place. A climb on a
+diagonal costs the same per step as on a straight, a little cheaper per metre; too small to feel.
 
 ## Balls, strokes and holes
 
@@ -121,17 +134,16 @@ small change in the body's step, left for now so the ground roll's costs (the cl
   with `place`, hit only by its owner, its strokes its own. HORSE needs exactly this.
 - **Strokes**: one per shot. A spell's nudge isn't one (it was), takes no turn and changes no owner. A ball lost in water
   or out of bounds goes back to where it was last hit from (the course's ball: its tee, as before), a stroke's penalty,
-  whoever sent it there: a nudge into the pond costs its owner a stroke. **Open question: should a nudge's loss cost
-  nothing?** Then a rival's Gust can't cost you a stroke, but neither can your own.
-- **Out of bounds**: the course's ball keeps to the course's box (`margin`), as before; a player's ball to the active
-  cells (leaving them is out).
+  whoever sent it there. **Default, not yet asked: a nudge into the pond costs the ball's owner the stroke.**
+- **Out of bounds**: the course's ball keeps to the course's box (`margin`), as before; a player's ball to the world:
+  its edge, or land that isn't there, is out (its own reach keeps the land ahead of it active).
 - **Holing**: any ball holes in any hole: the course's (its own ball exactly on it, as before; anyone else's within
   `cupReach`) and every dropped hole (within `cupReach`). A ball with more than `holeSpeed` cells of roll left when it
   reaches one lips out and runs on. Holing logs "Ana holed out in 3" and raises the **holed** event (fireworks,
   `World.Triggers.cs`) for the ball's owner. The holed ball stays in its hole until its owner places or lifts it.
 - **Dropped holes**: `GolfState.Holes`, one each (keyed by the player), in the order first dropped. Not on water,
-  rock, a ball or the course's tee. **Open question: should a dropped hole have an owner's colour and be only for its
-  owner's ball?** Today any ball holes in it.
+  rock, a ball or the course's tee. **Default, not yet asked: a dropped hole takes anyone's ball** (the view may still
+  colour it by its owner).
 - **Turns** stay for the course's ball only: a player's ball is always its owner's turn.
 
 ## The save and the hash
@@ -215,7 +227,18 @@ tests; the Unity view's part comes with the view job).
 | | a rules golden (`ComponentTests.cs`) | 1 | 1 / 1 | | |
 | `feat(golf): clubs, players' balls, dropped holes` | Chem.Play.Golf (`Golf.cs`, `GolfMode.cs`, new `GolfClubs.cs`) | 3 (+1 meta) | 517 / 81 | runtime-golf, tests-golf: Chem.Play.Golf.Tests in full, the rest the smoke | **65 s** |
 | | its tests (`GolfClubTests.cs`, `GolfJoinTests.cs`, `GolfTests.cs`, `BallInCupTests.cs`) | 4 (+1 meta) | 329 / 24 | | |
-| `docs: golf clubs' cost, the seams in minigames` | docs | 3 | this section | none | lint only |
+| `docs: golf clubs' cost, the seams in minigames` | docs | 3 | 121 / 21 | none | lint only |
+| `feat(sim): a body's heading paid in metres` | Sim (`Body.cs`) | 1 | 27 / 2 | runtime-sim-modes: Sim, Lockstep, Play, Golf, Hold.Runner and Rules.Mcp tests in full, the rest the smoke | 128 s |
+| | its tests (`BodyHeadingTests.cs`) and golf's golden (`GolfClubTests.cs`) | 2 | 21 / 6 | | |
+| `feat(sim): moving bodies keep their chunks active` | Sim (`ChunkStreaming.cs`, `World.Bodies.cs`; a comment in `TickBatch.cs`) | 3 | 31 / 13 | runtime-sim and runtime-sim-modes: the same six in full, the rest the smoke | 107 s |
+| | its tests (`BodyHeadingTests.cs`) | 1 | 25 / 0 | | |
+| `feat(golf): a real drive, kept active as it flies` | rules (`sim.json`: the driver) | 1 | 1 / 1 | rules: every project that reads the rules (13 of 14) in full | 173 s |
+| | golf's tests (`GolfClubTests.cs`, `GolfJoinTests.cs`) | 2 | 67 / 21 | | |
+| `merge: dev's mode slots and dragon mode into golf clubs` | conflicts in comments only (`WorldMode.cs`, `TickBatch.cs`, the package `CLAUDE.md`) and two adjacent virtuals (`Apply(ModeCommand)` beside dev's `Apply(DragonCommand)`) | 3 | | | |
+| `docs: golf clubs' long drive, metres, the merge` | docs | 1 | this update | none | lint only |
+
+After the merge onto dev (047951fe) the golf gate is **49 s** (`GATES_FILES` = golf's three source files: Chem.Play.Golf.Tests
+in full, the rest the smoke; now 15 projects with Chem.Play.Dragon's).
 
 Nothing in Chem.Play (the Hold), the view (`Scripts/`), `world/` or any other project changed.
 
@@ -228,6 +251,12 @@ Nothing in Chem.Play (the Hold), the view (`Scripts/`), `world/` or any other pr
 - **`Body.cs`, `World.Bodies.cs`, `WorldMode.cs` (Sim): a heading and steps a tick.** A body went the four ways a cell a
   tick; a shot aimed anywhere and a drive at 4 cells a tick need both. A Dir-launched body steps byte for byte as before
   (every golden outside golf held, and golf's own course goldens too).
+- **`Body.cs` (Sim): distances in metres.** A heading's roll and carry convert to the line's steps at launch
+  (`StepsFor`), so the step itself didn't change again.
+- **`ChunkStreaming.cs`, `World.Bodies.cs` (Sim): a moving body keeps its chunks active.** The chunk plans are Sim's
+  (every peer applies their switches) and only Sim knows the modes' bodies, so this is Sim by nature; it's generic (any
+  mode's moving body) and a frisbee gets it free. The plan is still made only on the host and sent as chunk switches, so
+  nothing new enters the checksum.
 - **`LockstepKit.cs` (the late-join harness):** `Stamp.Modes`, so a mode's join tests can stamp mode commands.
 - **`ComponentTests.ComponentBitsMatchTheSandbox`:** its golden hashes every item id, so three new item rows move it
   (`b4bce67a` to `3425847a`); the bits themselves are unchanged (the clubs have no components).
@@ -266,6 +295,11 @@ landing (the figure for that tree; the whole suite measured here, the rules comm
 | the rules rows | the whole suite | 273 s, the whole suite (rules are read by everything, both layouts) |
 | code files outside golf | none could be: all 6 (`GolfSystem.cs`, `Golf.cs`, `World.Dragon.cs`, `World.Play.cs`, `TickBatch.cs`, `LockstepChannels.cs`) were Sim or Lockstep | 5 Sim files, for two seams any mini-game reuses, and the kit |
 | test projects whose files changed | 3 (Chem.Play, Chem.Lockstep, Rules.Mcp) and the rules' | golf's, the Sim tests' two new fixtures, the kit and the rules' golden |
+
+The long drive and metres would have cost the same Sim files on the old tree too (a ball's reach is Sim's either way;
+there golf's own step would have taken the metres), each landing the whole suite. Dev's dragon becoming its own mode
+(047951fe) doesn't change the estimate: the old tree's `World.Dragon.cs` was Sim then, and the new layout's golf never
+touched the dragon.
 
 Each later golf change (HORSE, a club's tuning in code, the view's needs) lands on the 65 s gate, where before it was
 206 s; a frisbee or bowling game gets mode commands, a heading and steps without touching Sim.
