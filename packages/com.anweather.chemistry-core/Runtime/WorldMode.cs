@@ -71,6 +71,8 @@ namespace Chem
 
         public virtual int BodyEvery(Body body) => 1;
 
+        public virtual int BodySteps(Body body) => 1;
+
         public virtual bool BodyMayEnter(Body body, int x, int y) => true;
 
         public virtual void BodyLeft(Body body)
