@@ -466,9 +466,9 @@ public abstract class RoomProbe : ProbeScenario
 
     float slowestReach;
 
-    static readonly IReadOnlyList<string> ChecksumParts = JoinSnapshot.PartNames;
+    IReadOnlyList<string> ChecksumParts => JoinSnapshot.PartNamesOf(World);
 
-    static string PartsApart(string mine, string theirs)
+    string PartsApart(string mine, string theirs)
     {
         var a = mine.Split('/');
         var b = theirs.Split('/');

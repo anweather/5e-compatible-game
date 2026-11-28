@@ -232,7 +232,7 @@ namespace Chem.Tests
             Assert.That(client.Desyncs.Count, Is.EqualTo(1), "seen once, then put right");
             var desync = client.Desyncs[0];
             Assert.That(desync.Tick, Is.InRange(corrupted + 1, corrupted + 2 * window));
-            Assert.That(desync.Parts, Is.EqualTo(new[] { "cells", "dragon" }));
+            Assert.That(desync.Parts, Is.EqualTo(new[] { "cells", "audit" }));
             StringAssert.Contains("no longer matches the host's", desync.Text);
             Assert.That(client.Joins.Count, Is.EqualTo(2), "the snapshot it joined with, and the one that put it right");
             int recovered = client.Joins[1];

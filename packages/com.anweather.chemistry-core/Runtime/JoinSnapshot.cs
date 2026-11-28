@@ -17,7 +17,13 @@ namespace Chem
     {
         public const int Format = 1;
 
-        public static readonly IReadOnlyList<string> PartNames = new[] { "cells", "rules", "things", "sky", "casts and stands", "dragon", "land" };
+        public static readonly IReadOnlyList<string> SimParts = new[] { "cells", "rules", "things", "sky", "casts and stands", "audit", "land" };
+
+        public static IReadOnlyList<string> PartNamesOf(World world)
+        {
+            if (world == null) throw new ArgumentNullException(nameof(world));
+            return SimParts.Concat(world.PartModes().Select(m => m.PartName)).ToArray();
+        }
 
         JoinSnapshot(int tick, string save, IReadOnlyList<ActiveMod> mods, IReadOnlyList<string> checksum)
         {
@@ -35,11 +41,8 @@ namespace Chem
         public static string[] ChecksumOf(World world)
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
-            return new[]
-            {
-                world.CellHash(), world.Rules.Fingerprint, world.ThingsNow.Fingerprint, world.SkyHash(),
-                world.CastHash(), world.DragonSystem.Hash(), world.LandHash(),
-            };
+            var sim = new[] { world.CellHash(), world.Rules.Fingerprint, world.ThingsNow.Fingerprint, world.SkyHash(), world.CastHash(), world.AuditHash(), world.LandHash() };
+            return sim.Concat(world.PartModes().Select(m => Fnv1a.Hash(m.PartText()))).ToArray();
         }
 
         public static JoinSnapshot Take(World world, IChunkSource source, RuleSet rules)
@@ -72,7 +75,7 @@ namespace Chem
                 throw new SaveException($"That isn't a snapshot: {e.Message}");
             }
             if ((int?)o["format"] != Format) throw new SaveException($"This snapshot doesn't fit: format {o["format"]}, not {Format}");
-            if (!(o["checksum"] is JArray sum) || sum.Count != PartNames.Count || !(o["world"] is JValue world) || o["tick"] == null)
+            if (!(o["checksum"] is JArray sum) || sum.Count < SimParts.Count || !(o["world"] is JValue world) || o["tick"] == null)
                 throw new SaveException("That isn't a snapshot: its tick, checksum or world is missing");
             var mods = (o["mods"] as JArray ?? new JArray()).Select(m => new ActiveMod((string)m[0], (string)m[1])).ToArray();
             return new JoinSnapshot((int)o["tick"], (string)world, mods, sum.Select(p => (string)p).ToArray());
@@ -93,9 +96,12 @@ namespace Chem
             var world = World.Load(Save, IsRoom ? baseRules : rules.Effective, source, budgets, land);
             if (modesOf != null) world.InstallModesOf(modesOf);
             var now = ChecksumOf(world);
+            if (now.Length != Checksum.Count)
+                throw new SaveException($"This snapshot doesn't come back to the host's world at tick {Tick}: the host's world has {Checksum.Count - SimParts.Count} modes with a part, here {now.Length - SimParts.Count}");
+            var names = PartNamesOf(world);
             for (int p = 0; p < now.Length; p++)
                 if (now[p] != Checksum[p])
-                    throw new SaveException($"This snapshot doesn't come back to the host's world at tick {Tick}: its {PartNames[p]} differ (host {Checksum[p]}, here {now[p]})");
+                    throw new SaveException($"This snapshot doesn't come back to the host's world at tick {Tick}: its {names[p]} differ (host {Checksum[p]}, here {now[p]})");
             return (world, rules);
         }
 

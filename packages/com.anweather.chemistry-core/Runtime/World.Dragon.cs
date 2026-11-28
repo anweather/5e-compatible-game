@@ -248,6 +248,10 @@ namespace Chem
 
         string LastingCover(Cell c) => CoverOf(c)?.MeltWater > 0 ? null : c.Cover;
 
+        public string AuditText() => startSource == null ? "" : auditAt.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + ChangedCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        public string AuditHash() => Fnv1a.Hash(AuditText());
+
         void SaveDragon(JObject save)
         {
             if (startSource == null) return;

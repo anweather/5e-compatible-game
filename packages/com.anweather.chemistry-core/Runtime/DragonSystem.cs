@@ -251,11 +251,21 @@ namespace Chem
             var sb = new StringBuilder();
             sb.Append(Flights.ToString(inv)).Append(':').Append(world.AuditAt.ToString(inv)).Append(':').Append(world.ChangedCount.ToString(inv));
             var d = State;
-            if (d != null)
-                sb.Append('|').Append(string.Join(":", new[] { (int)d.Phase, d.Until, d.AlongX ? 1 : 0, d.FromFar ? 1 : 0, d.Back ? 1 : 0, d.Pass, d.Passes, d.Travelled, d.Done }.Select(n => n.ToString(inv))));
+            if (d != null) sb.Append('|').Append(StateText(d));
             return sb.ToString();
         }
 
-        public string Hash() => Fnv1a.Hash(Text());
+        public override string PartName => "dragon";
+
+        public override string PartText()
+        {
+            if (!world.HasStart) return "";
+            var inv = CultureInfo.InvariantCulture;
+            var d = State;
+            return d == null ? Flights.ToString(inv) : Flights.ToString(inv) + "|" + StateText(d);
+        }
+
+        static string StateText(DragonState d) =>
+            string.Join(":", new[] { (int)d.Phase, d.Until, d.AlongX ? 1 : 0, d.FromFar ? 1 : 0, d.Back ? 1 : 0, d.Pass, d.Passes, d.Travelled, d.Done }.Select(n => n.ToString(CultureInfo.InvariantCulture)));
     }
 }

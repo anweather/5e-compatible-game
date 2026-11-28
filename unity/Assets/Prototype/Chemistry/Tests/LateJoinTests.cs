@@ -13,6 +13,46 @@ namespace Chem.Tests
     {
         static Rules R => ChemistryTests.R;
 
+        sealed class Counted : WorldMode
+        {
+            public int Count;
+
+            public Counted(World world)
+                : base(world)
+            {
+            }
+
+            public override WorldMode MadeFor(World world) => new Counted(world);
+
+            public override string PartName => "counted";
+
+            public override string PartText() => Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            public override void SaveSlot(Newtonsoft.Json.Linq.JObject save) => save["counted"] = Count;
+
+            public override void LoadSlot(Newtonsoft.Json.Linq.JObject save) => Count = (int?)save?["counted"] ?? 0;
+        }
+
+        [Test]
+        public void AModesPartIsAPartOfTheChecksum()
+        {
+            var w = new World(R, 32, 32, 5);
+            var counted = new Counted(w);
+            w.Install(counted);
+            var names = JoinSnapshot.PartNamesOf(w);
+            Assert.That(names[names.Count - 1], Is.EqualTo("counted"), "the Sim's parts, then each mode's");
+            var sum = JoinSnapshot.ChecksumOf(w);
+            Assert.That(sum.Length, Is.EqualTo(names.Count));
+            counted.Count = 3;
+            Assert.That(JoinSnapshot.ChecksumOf(w)[sum.Length - 1], Is.Not.EqualTo(sum[sum.Length - 1]));
+            var source = new ComboTests.Blank();
+            var snapshot = JoinSnapshot.Parse(JoinSnapshot.Take(w, source, RuleSet.Plain(R)).Text());
+            var (joined, _) = snapshot.Join(R, source, modesOf: w);
+            Assert.That(joined.Mode<Counted>().Count, Is.EqualTo(3), "the joiner's mode reads its slot back");
+            var ex = Assert.Throws<SaveException>(() => snapshot.Join(R, source));
+            Assert.That(ex.Message, Does.Contain("modes with a part"), "a joiner without the mode is refused, saying why");
+        }
+
         [Test]
         public void TheHarnessCatchesAMissingCommand()
         {

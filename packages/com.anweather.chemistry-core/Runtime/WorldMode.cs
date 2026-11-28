@@ -37,6 +37,10 @@ namespace Chem
 
         public virtual string SlotText() => "";
 
+        public virtual string PartName => null;
+
+        public virtual string PartText() => "";
+
         public virtual void KeepStart()
         {
         }
