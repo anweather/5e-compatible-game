@@ -33,6 +33,9 @@ public class NetworkIdTests
         [Things + "sending-stone.prefab"] = 2606121274,
         [Things + "ball.prefab"] = 1747778105,
         [Things + "pick.prefab"] = 1852923930,
+        [Things + "golf-driver.prefab"] = 3347727724,
+        [Things + "golf-wedge.prefab"] = 1333357827,
+        [Things + "golf-putter.prefab"] = 1438591429,
         [Things + "dressed-prop.prefab"] = 106441814,
         [Things + "dressed-item.prefab"] = 2115073409,
     };

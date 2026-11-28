@@ -1,0 +1,13 @@
+{
+  "about": "The hills' things (docs/WORLD_STREAMING.md, as world/maps/valley/things.json): only the game house's rack by the spawn (games.json). kind is an id in rules/items.json; cell is the cell inside the chunk (world cell = chunk * 64 + cell; y grows south). Append, never insert.",
+  "chunks": [
+    {
+      "chunk": [107, 87],
+      "things": [
+        { "kind": "golf-driver", "cell": [25, 32], "note": "the game house's rack: golf's clubs (docs/design/game-house.md)" },
+        { "kind": "golf-wedge", "cell": [25, 33], "note": "the game house's rack" },
+        { "kind": "golf-putter", "cell": [25, 34], "note": "the game house's rack" }
+      ]
+    }
+  ]
+}

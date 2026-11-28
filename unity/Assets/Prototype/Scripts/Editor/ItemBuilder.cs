@@ -5,7 +5,8 @@ using UnityEngine;
 // The things to carry's prefabs (Carryable, rules/items.json), built by
 // Prototype > Build Chemistry Yard, one per item in Generated/Things/: three
 // glowing balls, a bullseye lantern, a spyglass, a Dancing Lights mote, a
-// sending stone, a pick and a ball to kick about (Kicker). Where they lie is data, world/things.json (ThingSpawner
+// sending stone, a pick, a ball to kick about (Kicker) and golf's three clubs (a shaft and a head each: the driver's
+// round and deep, the wedge's a tilted blade, the putter's a flat block; docs/design/golf-clubs.md). Where they lie is data, world/things.json (ThingSpawner
 // spawns them; a pair of sending stones share a "link" there). Their light,
 // colour and use come from the rules at runtime; these are only greybox shapes.
 public static class ItemBuilder
@@ -17,6 +18,7 @@ public static class ItemBuilder
     {
         ItemIds.GlowBallAmber, ItemIds.GlowBallAzure, ItemIds.GlowBallRose, ItemIds.BullseyeLantern,
         ItemIds.Spyglass, ItemIds.DancingLights, ItemIds.SendingStone, ItemIds.Ball, ItemIds.Pick,
+        ItemIds.GolfDriver, ItemIds.GolfWedge, ItemIds.GolfPutter,
     };
 
     public static List<ThingSpawner.KindPrefab> BuildPrefabs()
@@ -73,6 +75,12 @@ public static class ItemBuilder
                 PropBuilder.Paint(head, "ItemPickHead", new Color(0.5f, 0.52f, 0.55f), 0.6f);
                 return haft;
             }
+            case ItemIds.GolfDriver:
+                return Club("ItemDriver", new Vector3(0.1f, 0.06f, 0.11f), new Color(0.16f, 0.18f, 0.24f));
+            case ItemIds.GolfWedge:
+                return Club("ItemWedge", new Vector3(0.08f, 0.07f, 0.015f), new Color(0.74f, 0.76f, 0.78f));
+            case ItemIds.GolfPutter:
+                return Club("ItemPutter", new Vector3(0.12f, 0.03f, 0.03f), new Color(0.62f, 0.6f, 0.52f));
             case ItemIds.Ball:
             {
                 var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -97,6 +105,31 @@ public static class ItemBuilder
                 return ball;
             }
         }
+    }
+
+    const float ShaftWidth = 0.025f, ShaftHalf = 0.5f;
+
+    // A metre-long shaft with a grip and a head (its size in metres) at the foot, the head a little ahead of the shaft.
+    static GameObject Club(string look, Vector3 head, Color headColour)
+    {
+        var shaft = Solid(PrimitiveType.Cylinder, new Vector3(ShaftWidth, ShaftHalf, ShaftWidth));
+        PropBuilder.Paint(shaft, "ItemClubShaft", new Color(0.78f, 0.79f, 0.8f), 0.85f);
+        var grip = Part(shaft, PrimitiveType.Cylinder, new Vector3(1.4f, 0.25f, 1.4f), Vector3.up * 0.75f);
+        PropBuilder.Paint(grip, "ItemClubGrip", new Color(0.1f, 0.1f, 0.1f), 0.2f);
+        var block = Part(shaft, PrimitiveType.Cube, new Vector3(head.x / ShaftWidth, head.y / (2f * ShaftHalf), head.z / ShaftWidth),
+            new Vector3(0f, -1f + head.y / 2f, head.z / 2f / ShaftWidth));
+        PropBuilder.Paint(block, look, headColour, 0.75f);
+        return shaft;
+    }
+
+    static GameObject Part(GameObject on, PrimitiveType type, Vector3 scale, Vector3 at)
+    {
+        var part = GameObject.CreatePrimitive(type);
+        Object.DestroyImmediate(part.GetComponent<Collider>());
+        part.transform.SetParent(on.transform, false);
+        part.transform.localPosition = at;
+        part.transform.localScale = scale;
+        return part;
     }
 
     static GameObject Solid(PrimitiveType type, Vector3 scale)

@@ -27,7 +27,10 @@
         { "kind": "spyglass", "cell": [39, 9] },
         { "kind": "dancing-lights", "cell": [33, 9] },
         { "kind": "sending-stone", "cell": [36, 6], "link": "stones", "note": "by the start" },
-        { "kind": "pick", "cell": [37, 11], "note": "by the start: digs rock" }
+        { "kind": "pick", "cell": [37, 11], "note": "by the start: digs rock" },
+        { "kind": "golf-driver", "cell": [40, 14], "note": "the game house's rack, south of the start (games.json): golf's clubs (docs/design/game-house.md)" },
+        { "kind": "golf-wedge", "cell": [41, 14], "note": "the game house's rack" },
+        { "kind": "golf-putter", "cell": [42, 14], "note": "the game house's rack" }
       ]
     },
     {

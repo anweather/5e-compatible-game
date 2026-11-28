@@ -97,6 +97,9 @@ public static class ItemIds
     public const string SendingStone = "sending-stone";
     public const string DancingLights = "dancing-lights";
     public const string Pick = "pick";
+    public const string GolfDriver = "golf-driver";
+    public const string GolfWedge = "golf-wedge";
+    public const string GolfPutter = "golf-putter";
 }
 
 public static class TerrainIds
