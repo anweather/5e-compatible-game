@@ -409,8 +409,8 @@ public class OnlineProbeClient : MonoBehaviour
     {
         var world = ChemGrid.Current.World;
         var sky = SkyLight.InPlay;
-        seen.dragonFlights = world.DragonFlights;
-        seen.sawDragonWarning |= world.Dragon?.Phase == DragonPhase.Warning;
+        seen.dragonFlights = world.DragonFlights();
+        seen.sawDragonWarning |= world.Dragon()?.Phase == DragonPhase.Warning;
         if (sky != null) seen.mostMenace = Mathf.Max(seen.mostMenace, sky.Menace);
     }
 
@@ -595,16 +595,16 @@ public class OnlineProbe : ProbeScenario
 
     void Summon()
     {
-        int flights = World.DragonFlights;
+        int flights = World.DragonFlights();
         bool reloaded = WizardHud.ResetYard();
         StartCoroutine(SummonLands(flights, reloaded));
     }
 
     IEnumerator SummonLands(int flights, bool reloaded)
     {
-        for (float t = 0f; t < 3f && World.DragonFlights == flights; t += Time.unscaledDeltaTime) yield return null;
-        Check("dragon_summoned_online", !reloaded && World.DragonFlights == flights + 1 && World.Dragon?.Phase == DragonPhase.Warning,
-            $"reloaded {reloaded}, flights {flights} to {World.DragonFlights}, phase {World.Dragon?.Phase}");
+        for (float t = 0f; t < 3f && World.DragonFlights() == flights; t += Time.unscaledDeltaTime) yield return null;
+        Check("dragon_summoned_online", !reloaded && World.DragonFlights() == flights + 1 && World.Dragon()?.Phase == DragonPhase.Warning,
+            $"reloaded {reloaded}, flights {flights} to {World.DragonFlights()}, phase {World.Dragon()?.Phase}");
     }
 
     IEnumerator ClientSettled(string id)
@@ -680,8 +680,8 @@ public class OnlineProbe : ProbeScenario
 
     void DragonOnTheClient(OnlineObservation client)
     {
-        bool seen = client.sawDragonWarning && client.dragonFlights == World.DragonFlights && client.mostMenace > 0f;
-        Check("dragon_seen_on_the_client", seen, $"warning seen {client.sawDragonWarning}, flights {client.dragonFlights} of {World.DragonFlights}, its sky darkened to {client.mostMenace:0.00}");
+        bool seen = client.sawDragonWarning && client.dragonFlights == World.DragonFlights() && client.mostMenace > 0f;
+        Check("dragon_seen_on_the_client", seen, $"warning seen {client.sawDragonWarning}, flights {client.dragonFlights} of {World.DragonFlights()}, its sky darkened to {client.mostMenace:0.00}");
     }
 
     void CheckSeenOnline(OnlineObservation client)

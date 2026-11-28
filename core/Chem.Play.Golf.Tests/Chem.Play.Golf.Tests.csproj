@@ -12,5 +12,6 @@
     <ProjectReference Include="../Chem.Shared.Tests/Chem.Shared.Tests.csproj" />
     <ProjectReference Include="../Chem.Lockstep.Kit/Chem.Lockstep.Kit.csproj" />
     <ProjectReference Include="../Chem.Play.Golf/Chem.Play.Golf.csproj" />
+    <ProjectReference Include="../Chem.Play.Dragon/Chem.Play.Dragon.csproj" />
   </ItemGroup>
 </Project>

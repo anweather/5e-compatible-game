@@ -125,7 +125,6 @@ namespace Chem
             if (open != null) w.LoadFills(open);
             else w.MakeFrom(source);
             w.LoadStart(s);
-            w.DragonSystem.LoadSlot(s);
             w.NoteBaseBuildings();
             w.LoadState(s);
             w.LoadFits(s);

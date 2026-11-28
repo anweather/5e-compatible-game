@@ -40,7 +40,7 @@ public class DragonClipProbe : ClipProbe
         StartFilm();
         int firstTick = World.Tick;
         WizardHud.ResetYard();
-        flight = World.Dragon;
+        flight = World.Dragon();
         Check("r_summons_it", flight?.Phase == DragonPhase.Warning, $"phase {flight?.Phase}");
         if (flight == null) yield break;
         yield return TheCrossing();
@@ -52,8 +52,8 @@ public class DragonClipProbe : ClipProbe
         Keeping = false;
         (p.Speed, p.ChunksPerTick) = (QuickSpeed, QuickChunks);
         int middle = flight.Passes / 2;
-        while (World.Dragon != null && !(flight.Pass == middle && flight.Until == 0 && flight.Travelled >= PickUpAt)) yield return null;
-        Check("reached_a_middle_pass", World.Dragon != null, $"pass {flight.Pass} of {flight.Passes}");
+        while (World.Dragon() != null && !(flight.Pass == middle && flight.Until == 0 && flight.Travelled >= PickUpAt)) yield return null;
+        Check("reached_a_middle_pass", World.Dragon() != null, $"pass {flight.Pass} of {flight.Passes}");
         (p.Speed, p.ChunksPerTick) = (realSpeed, realChunks);
         yield return null;
         Keeping = true;

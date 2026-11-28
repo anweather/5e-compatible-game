@@ -47,13 +47,11 @@ namespace Chem
 
         void SaveModes(JObject save)
         {
-            DragonSystem.SaveSlot(save);
             foreach (var m in installed) m.SaveSlot(save);
         }
 
         public IEnumerable<WorldMode> PartModes()
         {
-            if (DragonSystem.PartName != null) yield return DragonSystem;
             foreach (var m in installed)
                 if (m.PartName != null) yield return m;
         }

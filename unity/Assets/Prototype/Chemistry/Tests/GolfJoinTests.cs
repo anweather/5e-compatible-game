@@ -99,7 +99,7 @@ namespace Chem.Tests
         {
             Func<World> build = () =>
             {
-                var w = GolfMode.Install(Meadow(R));
+                var w = GolfMode.Install(DragonMode.Install(Meadow(R)));
                 w.ApplyGolf(new GolfCommand(10, 10, 30, 10));
                 w.KeepStart();
                 return w;
@@ -112,9 +112,9 @@ namespace Chem.Tests
                 if (t == 60) s.Dragon = true;
             }, at);
             Assert.That(host.World.Golf().Strokes, Is.GreaterThan(0));
-            var golfing = GolfMode.Install(Meadow(R));
+            var golfing = GolfMode.Install(DragonMode.Install(Meadow(R)));
             foreach (var found in Replayed(at, t => SnapshotDifference(host, host.Snapshots[t], new FillSource("grass"), null, golfing))) Assert.That(found, Is.Null);
-            var wrong = Assert.Throws<SaveException>(() => host.Snapshots[30].Join(R, new FillSource("grass")));
+            var wrong = Assert.Throws<SaveException>(() => host.Snapshots[30].Join(R, new FillSource("grass"), modesOf: DragonMode.Install(Meadow(R))));
             StringAssert.Contains("casts", wrong.Message, "golf's slot is in the checksum, so a joiner without golf is refused");
         }
     }

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Dragon, a world mode (D22, docs/design/minigames.md): the world reset as an event, over the core's contract.
+       Compiles Runtime/Dragon, which Unity builds as the Chem.Play.Dragon assembly. Game.Core doesn't reference it, nor
+       does Chem.Play: a world that has the dragon installs it (DragonMode.Install). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Chem.Play.Dragon</AssemblyName>
+    <RootNamespace>Chem</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../packages/com.anweather.chemistry-core/Runtime/Dragon/*.cs" Link="Dragon/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Game.Core/Game.Core.csproj" />
+  </ItemGroup>
+</Project>

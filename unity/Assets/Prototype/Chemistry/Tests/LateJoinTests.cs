@@ -207,7 +207,7 @@ namespace Chem.Tests
             const int ticks = 420, size = Chunks.Size;
             Func<World> build = () =>
             {
-                var w = new World(R, 12 * size, 2 * size, 5, "grass", wrapX: true);
+                var w = DragonMode.Install(new World(R, 12 * size, 2 * size, 5, "grass", wrapX: true));
                 for (int y = 0; y < w.H; y += 6)
                     for (int x = (y * 5) % 13; x < w.W; x += 13) w.Paint(x, y, "tree");
                 for (int x = 100; x < 110; x++)
@@ -238,12 +238,13 @@ namespace Chem.Tests
                 if (t == 150) s.Casts.Add(new CastCommand("fire-bolt", w.W - 4, 100, 1, by: "p1"));
                 if (t == 260) s.Dragon = true;
                 s.Chunks.AddRange(t == 1 ? ChunkStreaming.StartPlan(w, stands) : planner.Plan(w, stands));
-                dragonCame |= w.Dragon != null;
+                dragonCame |= w.Dragon() != null;
             }, at);
             Assert.That(dragonCame, Is.True, "the dragon came");
             Assert.That(host.World.TriggeredCasts, Is.GreaterThan(10), "the walks fire triggers");
             var joinAts = new[] { 1, 200, ticks };
-            var replays = at.Select(t => (Func<string>)(() => SnapshotDifference(host, host.Snapshots[t], new FillSource("grass"))))
+            var dragon = build();
+            var replays = at.Select(t => (Func<string>)(() => SnapshotDifference(host, host.Snapshots[t], new FillSource("grass"), null, dragon)))
                 .Concat(joinAts.Select(j => (Func<string>)(() => FirstDifference(host, build, j)))).ToArray();
             var found = Replayed(replays, replay => replay());
             for (int i = 0; i < at.Length; i++) Assert.That(found[i], Is.Null, $"snapshot at {at[i]}");

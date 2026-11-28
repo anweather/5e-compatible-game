@@ -394,12 +394,12 @@ namespace Chem.Tests
         [Test]
         public void TheDragonsResetTakesTheStampsBack()
         {
-            var w = Flat();
+            var w = DragonMode.Install(Flat());
             w.KeepStart();
             w.ApplyRoom(Stamp(64, 64, 20, 300));
             w.ApplyDragon(new DragonCommand());
-            for (int i = 0; w.Dragon != null && i < 20000; i++) w.Step();
-            Assert.That(w.Dragon, Is.Null);
+            for (int i = 0; w.Dragon() != null && i < 20000; i++) w.Step();
+            Assert.That(w.Dragon(), Is.Null);
             Assert.That(w.LandHasMoved, Is.False);
             Assert.That(w.LandHash(), Is.EqualTo(""));
             Assert.That(w.ApplyRoom(RoomCommand.Undo("Host", 1)).Done, Is.False, "nothing left to take back");

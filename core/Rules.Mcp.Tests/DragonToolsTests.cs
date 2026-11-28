@@ -16,7 +16,7 @@ namespace Chem.Tests
 
         static World Changed(Draft d)
         {
-            var w = new World(With(d), 64, 64, 7, "dirt");
+            var w = DragonMode.Install(new World(With(d), 64, 64, 7, "dirt"));
             w.KeepStart();
             for (int y = 0; y < 64; y++)
                 for (int x = 0; x < 64; x++) w.At(x, y).T = "stone";
@@ -32,8 +32,8 @@ namespace Chem.Tests
             Assert.That(Bench.Validate(d.Id), Is.Empty, Workbench.Report(Bench.Validate(d.Id)));
             Assert.That(With(d).Sim.Dragon.Budget, Is.Zero);
             var never = Changed(d);
-            Assert.That((never.ChangedCount, never.Dragon), Is.EqualTo((64 * 64, (DragonState)null)), "every cell changed, and no dragon");
-            Assert.That(Changed(Bench.Tune(null, "dragon.budget", "100")).Dragon, Is.Not.Null, "at 100 it comes");
+            Assert.That((never.ChangedCount, never.Dragon()), Is.EqualTo((64 * 64, (DragonState)null)), "every cell changed, and no dragon");
+            Assert.That(Changed(Bench.Tune(null, "dragon.budget", "100")).Dragon(), Is.Not.Null, "at 100 it comes");
         }
 
         [Test]

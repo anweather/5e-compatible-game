@@ -73,7 +73,7 @@ public class WizardDown : MonoBehaviour
     {
         var grid = caster != null ? caster.grid : null;
         var world = grid != null ? grid.World : null;
-        if (world?.Dragon == null || vitals.IsDown || world.Tick == breathTick) return;
+        if (world?.Dragon() == null || vitals.IsDown || world.Tick == breathTick) return;
         breathTick = world.Tick;
         var cell = grid.CellAt(transform.position);
         if (world.CaughtByBreath(cell.x, cell.y)) vitals.KnockDown("The dragon's breath knocks you down");

@@ -23,8 +23,8 @@ namespace Chem.Tests
         [Test]
         public void ChunksMadeInAnotherOrderRunTheSame()
         {
-            var plain = Valley();
-            var reordered = Valley();
+            var plain = DragonMode.Install(Valley());
+            var reordered = DragonMode.Install(Valley());
             MadeInAnotherOrder(reordered);
             var high = RuleSet.Plain(plain.Rules).WithMods(new[] { new ActiveMod("high", "{ \"patch\": { \"sim\": { \"height\": { \"max\": 12, \"blockAt\": 12 } } } }") }).Effective;
             var low = plain.Rules;

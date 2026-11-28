@@ -107,6 +107,8 @@ namespace Chem
 
         public virtual bool Apply(CourseCommand command) => false;
 
+        public virtual bool Apply(DragonCommand command) => false;
+
         public virtual SpellZone ZoneAgainst(SpellDef spell, int x, int y) => null;
 
         public virtual bool ReadsStand(int x, int y) => false;

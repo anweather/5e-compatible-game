@@ -71,7 +71,7 @@ const projectsIn = (ran, filter) => {
   const hit = runs.find(r => r[2] === filter);
   return hit ? JSON.parse(hit[3]).solution.projects.map(p => p.split("/")[0]).sort() : null;
 };
-const ALL = ["Chat.Bench.Tests", "Chem.Land.Tests", "Chem.LandWorld.Tests", "Chem.Lockstep.Tests", "Chem.Play.Golf.Tests", "Chem.Play.Tests", "Chem.Playtest.Tests", "Chem.Rules.Tests", "Chem.Shared.Tests", "Chem.Sim.Tests", "Hold.Runner.Tests", "Playtest.Runner.Tests", "Prototype.Plans.Tests", "Rules.Mcp.Tests"];
+const ALL = ["Chat.Bench.Tests", "Chem.Land.Tests", "Chem.LandWorld.Tests", "Chem.Lockstep.Tests", "Chem.Play.Dragon.Tests", "Chem.Play.Golf.Tests", "Chem.Play.Tests", "Chem.Playtest.Tests", "Chem.Rules.Tests", "Chem.Shared.Tests", "Chem.Sim.Tests", "Hold.Runner.Tests", "Playtest.Runner.Tests", "Prototype.Plans.Tests", "Rules.Mcp.Tests"];
 
 test("the map agrees with core/'s csproj files and Chem.Tests.props", () => {
   const r = spawnSync(process.execPath, [join(dirname(script), "modules.mjs"), "check"], { encoding: "utf8" });
@@ -129,6 +129,15 @@ test("a golf change runs golf's own tests, not past Rules.Mcp; the rest get the 
   assert.deepEqual(tested, ["Chem.Play.Golf.Tests"], "the MCP server's rooms install golf; its tests reach golf only through it");
   assert.deepEqual(projectsIn(ran, "TestCategory=Unit"), ALL.filter(p => !tested.includes(p)), "the smoke is every other project's Unit fixtures");
   assert.match(out, /runtime-golf \[.*GolfMode\.cs\]: .*not past Rules\.Mcp/, "it says why");
+});
+
+test("a dragon change runs the dragon's own tests; what else references it gets the smoke (D22)", () => {
+  const { code, out, ran } = run(NOTHING, "0", ["packages/com.anweather.chemistry-core/Runtime/Dragon/DragonMode.cs", "unity/Assets/Prototype/Chemistry/Tests/DragonTests.cs"]);
+  assert.equal(code, 0, out);
+  const tested = projectsIn(ran, "TestCategory!=Sweep");
+  assert.deepEqual(tested, ["Chem.Play.Dragon.Tests"], "the Sim, Play, golf and tool projects that install it reach it only to reset a world");
+  assert.deepEqual(projectsIn(ran, "TestCategory=Unit"), ALL.filter(p => !tested.includes(p)), "the smoke is every other project's Unit fixtures");
+  assert.match(out, /runtime-dragon \[.*DragonMode\.cs\]: .*only these in full/, "it says why");
 });
 
 test("a Hold change doesn't run golf's tests, nor golf the Hold's", () => {

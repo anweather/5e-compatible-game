@@ -13,5 +13,6 @@
     <!-- The land fixtures' helpers (LandmarkIntentTests.Village, ChunkGenTests.NineGolden, ...); Game.Core and ChemistryTests through Shared. -->
     <ProjectReference Include="../Chem.Land.Tests/Chem.Land.Tests.csproj" />
     <ProjectReference Include="../Chem.Shared.Tests/Chem.Shared.Tests.csproj" />
+    <ProjectReference Include="../Chem.Play.Dragon/Chem.Play.Dragon.csproj" />
   </ItemGroup>
 </Project>

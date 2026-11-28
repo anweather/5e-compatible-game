@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "Chemistry",
+        "Chem.Play.Dragon",
         "Chem.Land",
         "Chem.Play",
         "Chemistry.Mcp",
