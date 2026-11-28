@@ -822,6 +822,12 @@ that long, and doesn't march.
   stable **thing id** (`ThingId`: its chunk and its place in that chunk's
   list, `4,5#2`). Append to a chunk's list, never insert.
 
+**Game house**
+: A small open shed near a map's spawn with a **rack** of toys to take: golf's three clubs for now
+  (`docs/design/game-house.md`). Where it stands is the map's `games.json`; what its rack offers is the items lying
+  on the rack's cells in the map's things, one of each, taken and put back like any item. *Not* a building (no
+  cells, nothing in the core): it's drawn by the view (`GameHouse`).
+
 **Dressed thing**
 : A thing of a kind a mod added, which has no prefab of its own: a generic
   prefab (`dressed-prop`, `dressed-item`) wearing the body of a fauna species
