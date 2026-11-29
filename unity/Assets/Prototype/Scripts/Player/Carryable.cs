@@ -102,6 +102,7 @@ public class Carryable : ItemFace
     public void TakeInto(ItemHolder holder)
     {
         Holder = holder;
+        prop.LeaveRack();
         body.isKinematic = true;
         body.interpolation = RigidbodyInterpolation.None;
         IgnoreHolder(holder, true);
