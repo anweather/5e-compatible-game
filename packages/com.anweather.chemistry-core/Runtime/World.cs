@@ -621,13 +621,6 @@ namespace Chem
             return t.Burns ? t.Flammability : 0;
         }
 
-        internal int Roll(int[] dice)
-        {
-            int total = 0;
-            for (int i = 0; i < dice[0]; i++) total += 1 + (int)Math.Floor(Rand() * dice[1]);
-            return total;
-        }
-
         public double Rand()
         {
             unchecked

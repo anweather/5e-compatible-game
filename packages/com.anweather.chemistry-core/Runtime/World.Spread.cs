@@ -26,8 +26,8 @@ namespace Chem
             bool spread = false;
             for (int d = 0; d < 4 && spreading.Count < max; d++)
             {
-                var n = Chunk.Next(ch, i, d, out var nch, out _);
-                if (n == null || !nch.Active || !SpreadsOnto(cv, n) || Rand() >= cv.SpreadChance) continue;
+                var n = Chunk.Next(ch, i, d, out var nch, out int ni);
+                if (n == null || !nch.Active || !SpreadsOnto(cv, n) || !chance.Happens(ChanceSite.CoverSpread, CellX(nch, ni), CellY(nch, ni), cv.SpreadChance)) continue;
                 spreading.Add((n, c.Cover, cv.SpreadReach > 0 ? reach - 1 : 0));
                 spread = true;
             }

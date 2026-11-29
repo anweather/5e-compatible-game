@@ -70,6 +70,7 @@ namespace Chem
                 ["raiders"] = new JArray(RaiderSystem.List.Select(SaveRaider)),
             };
             if (WrapX) save["wrap"] = WrapY ? "torus" : "ew";
+            SaveChance(save);
             if (IsOpen) save["open"] = SaveFills();
             if (hands.Count > 0) save["hands"] = new JArray(hands.Values.Select(SaveHands));
             if (casts.Count > 0) save["casts"] = new JArray(casts.Values.Select(SaveCast));
@@ -227,6 +228,7 @@ namespace Chem
         {
             Tick = (int)s["tick"];
             RngState = (uint)s["rng"];
+            LoadChance(s);
             ClockAhead = (long)s["clockAhead"];
             Haste = s["haste"] is JArray h ? ((int)h[0], (int)h[1]) : ((int, int)?)null;
             WeatherSet = s["weather"] is JArray ws ? ((WeatherKind)(int)ws[0], (int)ws[1], (int)ws[2]) : ((WeatherKind, int, int)?)null;

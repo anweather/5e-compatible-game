@@ -287,8 +287,8 @@ namespace Chem
             int span = sc.Reach * 2 + 1;
             for (int i = 0; i < sc.Count; i++)
             {
-                int cx = x + (int)System.Math.Floor(Rand() * span) - sc.Reach;
-                int cy = y + (int)System.Math.Floor(Rand() * span) - sc.Reach;
+                int cx = x + chance.Below(ChanceSite.Scatter, x, y, span) - sc.Reach;
+                int cy = y + chance.Below(ChanceSite.Scatter, x, y, span) - sc.Reach;
                 if ((cx == x && cy == y) || !IsActiveAt(cx, cy)) continue;
                 var c = At(cx, cy);
                 if (IsBlocking(c) || c.Water > 0) continue;

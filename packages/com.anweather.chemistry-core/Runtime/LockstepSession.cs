@@ -268,7 +268,7 @@ namespace Chem.Lockstep
             var sim = new[]
             {
                 Fnv1a64.Hash(cells), Fnv1a64.Hash(w.Rules.Fingerprint), Fnv1a64.Hash(w.ThingsNow.Fingerprint), Fnv1a64.Hash(w.SkyHash()),
-                Fnv1a64.Hash(w.CastHash()), Fnv1a64.Hash(w.AuditHash()), Fnv1a64.Hash(w.LandHash()),
+                Fnv1a64.Hash(w.CastHash()), Fnv1a64.Hash(w.AuditHash()), Fnv1a64.Hash(w.LandHash()), Fnv1a64.Hash(w.ChanceHash()),
             };
             return sim.Concat(w.PartModes().Select(m => Fnv1a64.Hash(Fnv1a.Hash(m.PartText())))).ToArray();
         }
