@@ -31,11 +31,14 @@ Andrew, 2026-11-28, on the clubs lying in rows on the floor: "Ok let's add the r
 ridiculous."
 
 - **The rack** (`Scripts/Games/ToyRack.cs`) stands along the back wall, a slot per toy. The toys' homes are the back
-  line of the house's cells (the rack's cells), and each toy's slot is in its home cell's stretch of the rack, the toys
-  sharing a cell sharing it evenly in their rows' order (`Plans/RackLayout.cs`). So it fits any number of toys, and the
-  valley's middle cell, empty, leaves a gap between the sets.
+  line of the house's cells (the rack's cells). The toys sharing a home cell are a **set**; the sets share the rack from
+  the first home cell to the last evenly, and a set's toys share its stretch in their rows' order from the left as you
+  face the rack (`Plans/RackLayout.cs`). So it fits any number of toys, and the valley's middle cell, empty, leaves no
+  gap: the four sets close up over it (Andrew, 2026-11-28: the gap read as missing clubs), a set reading driver, wedge,
+  putter, with a tall post between sets so they read as four.
 - **How a toy sits is its prefab's** `RackSeat`: `Standing` (the clubs: on its foot on a low base board, leaning back
-  8 degrees on a rail between dividers), `Cradle` (lying along the rack on a shelf) or `Peg` (hung from the back wall).
+  14 degrees on a rail between dividers, their heads' faces out; the foot stands out from the wall as far as the lean
+  needs), `Cradle` (lying along the rack on a shelf) or `Peg` (hung from the back wall).
   `ItemBuilder` adds it; a toy without one lies in a cradle. The rack draws what its slots need: a base board, rail,
   dividers and a socket per standing toy, a shelf for cradled ones, a peg each for hung ones. A frisbee is a `Peg`
   `RackSeat` on its prefab and its row on the rack's cells; a bowling ball a `Cradle`.
@@ -45,6 +48,10 @@ ridiculous."
   one put back: set down or dropped on the rack's cells. Taking it works as before (the host grants it) and takes it
   out of the rack (`Carryable.TakeInto`); dropped anywhere else it lies where it falls. While racked it doesn't move:
   a spell's push or Levitate leaves it be, as for a held thing.
+- **No grass on its floor.** `GameHouse.ClearGrass` clears the terrains' detail grass off the shed's floor and 0.4 m
+  round it, on the terrains' play-time data (built from the map's arrays at start), so nothing saved changes. It runs
+  with each regrounding (every second), so a chunk built again (streamed back, or made writable by a burn) is cleared
+  again. The floor is the ground's own paint.
 - **It decides nothing shared.** The core doesn't know where an item lies, so racked is only how the view draws a free
   item at home. Online the host racks its own copies and the transform carries the pose to every peer; a client's copy
   is a puppet and is never racked itself. The rack follows the shed as it's set on the ground again.
@@ -88,6 +95,6 @@ the whole valley folder (`MapIdentity`), so it bakes again with the new rows.
 ## Not done
 
 - A racked toy ignores pushes (a Thunderwave at the rack leaves the clubs standing).
-- The house's floor is drawn over the ground's grass, which pokes through it.
+- A toy put back snaps into its slot (no settle).
 - A ball and the shed don't meet (the shed is view-only). If that matters, the house could become a building row
   (`buildings.json`, laid into cells), which would also make it block rolls; it isn't worth it yet.

@@ -49,6 +49,8 @@ public partial class GolfClubPlay : MonoBehaviour
 
     public string ClubName { get; private set; }
 
+    public string ClubKind { get; private set; }
+
     public float Meter { get; private set; }
 
     public float HoleMetres { get; private set; }
@@ -106,6 +108,7 @@ public partial class GolfClubPlay : MonoBehaviour
         var held = holder != null ? holder.Held : null;
         Club = held != null && clubs != null && held.Prop != null ? clubs.Club(held.Prop.kind) : null;
         ClubName = Club != null ? held.Name : null;
+        ClubKind = Club != null ? held.Prop.kind : null;
         bool paused = PauseMenu.Instance != null && PauseMenu.Instance.Open;
         if (Club == null || paused)
         {

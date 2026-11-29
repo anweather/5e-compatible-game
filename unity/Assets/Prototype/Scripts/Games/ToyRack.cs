@@ -7,7 +7,8 @@ using UnityEngine;
 // keeper of which toys stand in it. The slots are laid out from the toys' home cells (RackLayout: the rack's cells are
 // the back line of the house), so any number of toys fits; how each sits (standing, in a cradle, on a peg) is its
 // prefab's RackSeat, and the rack draws what that kind of slot needs: a base board and a railed bar with dividers for
-// standing toys, a shelf for cradled ones, a peg each for hung ones.
+// standing toys, a shelf for cradled ones, a peg each for hung ones. The toys sharing a home cell are a set, and a taller
+// post stands between sets, so four sets of clubs read as four.
 //
 // A toy is racked (PhysicsProp.Rack) while it's free and at rest on the rack's cells: as it spawns at home, after the
 // dragon or a reset sends it home, or put back (dropped there). Taking it unracks it (Carryable.TakeInto); one dropped
@@ -17,7 +18,8 @@ using UnityEngine;
 public sealed class ToyRack
 {
     public const float RestSpeed = 0.3f, Margin = 0.3f;
-    const float BaseHigh = 0.06f, BaseDeep = 0.42f, FootIn = 0.26f, RailHigh = 0.86f, Bar = 0.06f, Divider = 0.16f;
+    const float BaseHigh = 0.06f, BaseDeep = 0.48f, RailOff = 0.11f, RailHigh = 0.86f, Bar = 0.06f, Divider = 0.16f;
+    const float SetPost = 0.07f, SetPostHigh = 1.25f;
     const float ShelfHigh = 0.55f, ShelfDeep = 0.36f, PegHigh = 1.75f, PegOut = 0.22f, Leg = 0.06f;
 
     public sealed class Slot
@@ -32,6 +34,8 @@ public sealed class ToyRack
     readonly float wide, deep, cellSize;
     readonly Func<ThingId, PhysicsProp> find;
     readonly List<Slot> slots = new();
+    readonly float[] setEdges;
+    readonly float footIn;
     Vector3 shedAt;
     Quaternion shedTurn;
 
@@ -48,6 +52,7 @@ public sealed class ToyRack
         var along = new int[toys.Count];
         for (int i = 0; i < toys.Count; i++) along[i] = toys[i].along;
         var places = RackLayout.Slots(along, cellSize);
+        setEdges = RackLayout.SetEdges(along, cellSize);
         for (int i = 0; i < toys.Count; i++)
         {
             var seat = toys[i].seat;
@@ -60,6 +65,10 @@ public sealed class ToyRack
             });
         }
         slots.Sort((a, b) => a.Along.CompareTo(b.Along));
+        float lean = 0f;
+        foreach (var slot in slots)
+            if (slot.Sits == RackSeat.Sits.Standing) lean = Mathf.Max(lean, slot.Lean);
+        footIn = RailOff + Bar + (RailHigh - BaseHigh) * Mathf.Tan(lean * Mathf.Deg2Rad);
     }
 
     float Back => -deep / 2f;
@@ -118,7 +127,7 @@ public sealed class ToyRack
 
     Vector3 Spot(Slot slot) => slot.Sits switch
     {
-        RackSeat.Sits.Standing => new Vector3(slot.Along, BaseHigh, Back + FootIn),
+        RackSeat.Sits.Standing => new Vector3(slot.Along, BaseHigh, Back + footIn),
         RackSeat.Sits.Cradle => new Vector3(slot.Along, ShelfHigh, Back + ShelfDeep / 2f + Board),
         _ => new Vector3(slot.Along, PegHigh, Back + PegOut / 2f + Board),
     };
@@ -162,10 +171,7 @@ public sealed class ToyRack
 
     void BuildStanding(Transform under, Material wood, Material dark, float pitch, float middle, float length)
     {
-        float lean = 0f;
-        foreach (var slot in slots)
-            if (slot.Sits == RackSeat.Sits.Standing) lean = Mathf.Max(lean, slot.Lean);
-        float railZ = Back + FootIn - (RailHigh - BaseHigh) * Mathf.Tan(lean * Mathf.Deg2Rad) - Bar;
+        float railZ = Back + RailOff;
         Piece(under, "Rack base", new Vector3(length, BaseHigh, BaseDeep), new Vector3(middle, BaseHigh / 2f, Back + Board + BaseDeep / 2f), wood);
         Piece(under, "Rack rail", new Vector3(length, Bar, Bar), new Vector3(middle, RailHigh, railZ), wood);
         foreach (float x in new[] { middle - length / 2f + Bar / 2f, middle + length / 2f - Bar / 2f })
@@ -174,12 +180,27 @@ public sealed class ToyRack
         foreach (var slot in slots)
         {
             if (slot.Sits != RackSeat.Sits.Standing) continue;
-            Piece(under, "Rack socket", new Vector3(0.12f, 0.004f, 0.12f), new Vector3(slot.Along, BaseHigh + 0.002f, Back + FootIn), dark);
+            Piece(under, "Rack socket", new Vector3(0.12f, 0.004f, 0.12f), new Vector3(slot.Along, BaseHigh + 0.002f, Back + footIn), dark);
             foreach (float x in new[] { slot.Along - pitch / 2f, slot.Along + pitch / 2f })
                 if (edges.Count == 0 || x - edges[^1] > 0.01f) edges.Add(x);
         }
+        BuildDividers(under, wood, edges, pitch, railZ);
+    }
+
+    void BuildDividers(Transform under, Material wood, List<float> edges, float pitch, float railZ)
+    {
         foreach (float x in edges)
-            Piece(under, "Rack divider", new Vector3(0.025f, Divider, Bar), new Vector3(x, RailHigh + Divider / 2f, railZ), wood);
+            if (!AtASetEdge(x, pitch))
+                Piece(under, "Rack divider", new Vector3(0.025f, Divider, Bar), new Vector3(x, RailHigh + Divider / 2f, railZ), wood);
+        foreach (float x in setEdges)
+            Piece(under, "Rack set post", new Vector3(SetPost, SetPostHigh, SetPost), new Vector3(x, SetPostHigh / 2f, railZ), wood);
+    }
+
+    bool AtASetEdge(float x, float pitch)
+    {
+        foreach (float edge in setEdges)
+            if (Mathf.Abs(x - edge) < pitch / 4f) return true;
+        return false;
     }
 
     (float from, float to, bool any) Span(RackSeat.Sits sits)

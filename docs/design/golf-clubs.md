@@ -32,6 +32,13 @@ any item. The valley's rows moved the nine's golden (`ChunkGenTests.NineGolden`,
 `ScaleIslandTests.TheMiddleChunksAreTheNines` asserts too) and `ThingTests.TheValleysThingsLoadAndFitTheRules` (25
 things to 28 for one set, 37 for four), in the commits that added them; where they lie is in the game house's doc.
 
+**How they look** (Andrew, 2026-11-28: "a quick pass on looks. Colors. Head size"): a grey metal shaft, and a colour
+per kind on the grip and on a band above the head (`Plans/ClubLooks.cs`): **driver red, wedge blue, putter yellow**,
+none of them grass. The heads are about one and a half times a real club's, to read from 10 m: the driver a big
+rounded wood in a dark red, the wedge a lofted chrome blade, the putter a flat graphite mallet with a yellow sight line
+and face stripe. Each reaches out to the toe from the shaft, its face along the aim (`ItemBuilder`). The hint line
+names the club in its colour.
+
 A club's flight is golf's rules, `rules/sim.json` `golf.clubs.<item id>`, whole numbers in cells and ticks:
 
 | club | `carry` | `roll` | `air` | `loft` |

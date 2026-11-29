@@ -162,6 +162,33 @@ public class ToyRackTests
     }
 
     [Test]
+    public void FourSetsCloseUpWithAPostBetweenEachAndTheRailOffTheWall()
+    {
+        var seat = toy.GetComponent<RackSeat>();
+        seat.lean = 14f;
+        var toys = new List<(ThingId, int, RackSeat)>();
+        foreach (int cell in new[] { -2, -1, 1, 2 })
+            for (int k = 0; k < 3; k++) toys.Add((new ThingId(4, 5, toys.Count), cell, seat));
+        var four = new ToyRack(shed, Wide, Deep, Cell, toys, id => id == new ThingId(4, 5, 0) ? toy : null);
+        var under = new GameObject("Rack").transform;
+        under.SetParent(shed, false);
+        four.Build(under, null, null);
+        var posts = new List<float>();
+        Transform rail = null;
+        foreach (Transform piece in under)
+        {
+            if (piece.name == "Rack set post") posts.Add(piece.localPosition.x);
+            if (piece.name == "Rack rail") rail = piece;
+        }
+        Assert.That(posts, Is.EqualTo(new[] { -1.875f, 0f, 1.875f }).Within(1e-4f), "a post between each pair of sets");
+        Assert.That(rail.localPosition.z - rail.localScale.z / 2f, Is.GreaterThan(-Deep / 2f + 0.06f), "the rail stands off the back wall");
+        four.Tend();
+        Assert.That(toy.Racked);
+        Assert.That(shed.InverseTransformPoint(toy.transform.position + toy.transform.up * 0.5f).z, Is.GreaterThan(-Deep / 2f + 0.06f),
+            "leaning 14 degrees, its top is clear of the wall");
+    }
+
+    [Test]
     public void TheRackFollowsTheShed()
     {
         rack.Tend();

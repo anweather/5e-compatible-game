@@ -12,8 +12,8 @@ using UnityEngine.InputSystem.LowLevel;
 // with B on a virtual pad (the club stays in hand), addresses it again, fills the shot meter and
 // drives it far past the old 64-cell cap for one stroke, the drive's way picked so its line is dry, open ground the
 // whole way. Then a hole dropped a few cells on, the putter fetched from the rack and the ball putted in; then a new
-// ball nudged by Gust of Wind, which moves it without a stroke, and last the pad's B, free, throws the club. Shots with --shots: the house, holding the driver with
-// its hints, the meter mid-charge, the ball in flight, the dropped hole's beam from far off.
+// ball nudged by Gust of Wind, which moves it without a stroke, and last the pad's B, free, throws the club. Shots with --shots: the house, the rack from the front
+// and one set close up, holding the driver with its hints, the meter mid-charge, the ball in flight, the dropped hole's beam from far off.
 public class ClubsProbe : ProbeScenario
 {
     const int FarCells = 64, LeastDrive = 90, MostDrive = 190, StopsBy = 150, PuttCells = 6, MostPutts = 6, Headings = 24;
@@ -107,6 +107,9 @@ public class ClubsProbe : ProbeScenario
         yield return LookAtTheRack(shed, front, inward);
         Shot("rack-standing");
         yield return null;
+        yield return LookAtASet(rack, shed, inward);
+        Shot("rack-set");
+        yield return null;
 
         var wedge = Carryable.All.FirstOrDefault(c => c.Prop != null && c.Prop.kind == ItemIds.GolfWedge && c.Prop.Racked);
         yield return Take(ItemIds.GolfWedge, wedge);
@@ -143,6 +146,15 @@ public class ClubsProbe : ProbeScenario
         Teleport(new Vector3(aside.x, grid.GroundAt(aside) + 0.05f, aside.z));
         Cut(shed + inward * 4.4f + Vector3.up * 1.5f, shed - inward * 1.8f + Vector3.up * 0.6f);
         yield return Wait(0.4f);
+    }
+
+    IEnumerator LookAtASet(ToyRack rack, Vector3 shed, Vector3 inward)
+    {
+        var right = Vector3.Cross(Vector3.up, inward);
+        float along = rack.Slots.Take(3).Average(s => s.Along);
+        var set = shed + right * along - inward * (GameHouse.Deep * grid.cellSize / 2f - 0.3f) + Vector3.up * 0.5f;
+        Cut(set + inward * 1.9f + right * 1.3f + Vector3.up * 0.7f, set);
+        yield return Wait(0.3f);
     }
 
     IEnumerator PadBack()

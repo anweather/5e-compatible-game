@@ -5,9 +5,12 @@ using UnityEngine;
 // The things to carry's prefabs (Carryable, rules/items.json), built by
 // Prototype > Build Chemistry Yard, one per item in Generated/Things/: three
 // glowing balls, a bullseye lantern, a spyglass, a Dancing Lights mote, a
-// sending stone, a pick, a ball to kick about (Kicker) and golf's three clubs (a shaft and a head each: the driver's
-// round and deep, the wedge's a tilted blade, the putter's a flat block; docs/design/golf-clubs.md; each stands in the game
-// house's rack, its RackSeat). Where they lie is data, world/things.json (ThingSpawner
+// sending stone, a pick, a ball to kick about (Kicker) and golf's three clubs (a grey metal shaft, a grip and a band in
+// the kind's colour, ClubLooks, and a head big enough to tell from 10 m: the driver's a big rounded wood, the wedge's
+// a lofted chrome blade, the putter's a flat mallet with a sight line; docs/design/golf-clubs.md; each stands in the
+// game house's rack, its RackSeat). A club's shaft is its root (collider and renderer), its other parts under a frame
+// that undoes the shaft's scale, so they're sized in metres and a tilted one isn't sheared; its head reaches out to the
+// toe (+x) from the shaft's foot, its face along +z (the aim in a hand, out of the rack's front on the rack). Where they lie is data, world/things.json (ThingSpawner
 // spawns them; a pair of sending stones share a "link" there). Their light,
 // colour and use come from the rules at runtime; these are only greybox shapes.
 public static class ItemBuilder
@@ -31,7 +34,12 @@ public static class ItemBuilder
             PropBuilder.Make(go, id);
             go.AddComponent<Carryable>();
             go.AddComponent<NetItem>();
-            if (IsClub(id)) go.AddComponent<RackSeat>().sits = RackSeat.Sits.Standing;
+            if (IsClub(id))
+            {
+                var seat = go.AddComponent<RackSeat>();
+                seat.sits = RackSeat.Sits.Standing;
+                seat.lean = ClubLean;
+            }
             built.Add(PropBuilder.Save(go, id));
         }
         var dressed = PropBuilder.Dressed(ThingSpawner.DressedItem);
@@ -78,11 +86,9 @@ public static class ItemBuilder
                 return haft;
             }
             case ItemIds.GolfDriver:
-                return Club("ItemDriver", new Vector3(0.1f, 0.06f, 0.11f), new Color(0.16f, 0.18f, 0.24f));
             case ItemIds.GolfWedge:
-                return Club("ItemWedge", new Vector3(0.08f, 0.07f, 0.015f), new Color(0.74f, 0.76f, 0.78f));
             case ItemIds.GolfPutter:
-                return Club("ItemPutter", new Vector3(0.12f, 0.03f, 0.03f), new Color(0.62f, 0.6f, 0.52f));
+                return Club(id);
             case ItemIds.Ball:
             {
                 var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -111,28 +117,52 @@ public static class ItemBuilder
 
     static bool IsClub(string id) => id == ItemIds.GolfDriver || id == ItemIds.GolfWedge || id == ItemIds.GolfPutter;
 
-    const float ShaftWidth = 0.025f, ShaftHalf = 0.5f;
+    const float ShaftWidth = 0.022f, ShaftHalf = 0.5f, ClubLean = 14f, Foot = -ShaftHalf;
 
-    static GameObject Club(string look, Vector3 head, Color headColour)
+    static GameObject Club(string id)
     {
         var shaft = Solid(PrimitiveType.Cylinder, new Vector3(ShaftWidth, ShaftHalf, ShaftWidth));
-        PropBuilder.Paint(shaft, "ItemClubShaft", new Color(0.78f, 0.79f, 0.8f), 0.85f);
-        var grip = Part(shaft, PrimitiveType.Cylinder, new Vector3(1.4f, 0.25f, 1.4f), Vector3.up * 0.75f);
-        PropBuilder.Paint(grip, "ItemClubGrip", new Color(0.1f, 0.1f, 0.1f), 0.2f);
-        var block = Part(shaft, PrimitiveType.Cube, new Vector3(head.x / ShaftWidth, head.y / (2f * ShaftHalf), head.z / ShaftWidth),
-            new Vector3(0f, -1f + head.y / 2f, head.z / 2f / ShaftWidth));
-        PropBuilder.Paint(block, look, headColour, 0.75f);
+        PropBuilder.Paint(shaft, "ItemClubShaft", ClubLooks.Shaft, 0.8f);
+        var parts = new GameObject("Club parts").transform;
+        parts.SetParent(shaft.transform, false);
+        parts.localScale = new Vector3(1f / ShaftWidth, 1f / ShaftHalf, 1f / ShaftWidth);
+        var colour = ClubLooks.Of(id);
+        string kind = id switch { ItemIds.GolfDriver => "Driver", ItemIds.GolfWedge => "Wedge", _ => "Putter" };
+        PropBuilder.Paint(Bit(parts, PrimitiveType.Cylinder, new Vector3(0.036f, 0.14f, 0.036f), new Vector3(0f, ShaftHalf - 0.14f, 0f)), $"ItemClubGrip{kind}", colour, 0.25f);
+        PropBuilder.Paint(Bit(parts, PrimitiveType.Cylinder, new Vector3(0.034f, 0.045f, 0.034f), new Vector3(0f, Foot + 0.2f, 0f)), $"ItemClubBand{kind}", colour, 0.5f);
+        switch (id)
+        {
+            case ItemIds.GolfDriver:
+                PropBuilder.Paint(Bit(parts, PrimitiveType.Sphere, new Vector3(0.29f, 0.16f, 0.23f), new Vector3(0.12f, Foot + 0.075f, -0.01f)), "ItemDriver",
+                    Color.Lerp(colour, Color.black, 0.4f), 0.85f);
+                break;
+            case ItemIds.GolfWedge:
+                var blade = Bit(parts, PrimitiveType.Cube, new Vector3(0.18f, 0.15f, 0.025f), new Vector3(0.085f, Foot + 0.07f, 0.015f));
+                blade.transform.localRotation = Quaternion.Euler(-30f, 0f, 0f);
+                PropBuilder.Paint(blade, "ItemWedge", new Color(0.78f, 0.8f, 0.84f), 0.92f);
+                PropBuilder.Paint(Bit(parts, PrimitiveType.Cube, new Vector3(0.18f, 0.025f, 0.07f), new Vector3(0.085f, Foot + 0.012f, -0.008f)), "ItemWedge",
+                    new Color(0.78f, 0.8f, 0.84f), 0.92f);
+                break;
+            default:
+                PropBuilder.Paint(Bit(parts, PrimitiveType.Cube, new Vector3(0.25f, 0.06f, 0.11f), new Vector3(0.11f, Foot + 0.03f, -0.01f)), "ItemPutter",
+                    new Color(0.24f, 0.25f, 0.28f), 0.7f);
+                PropBuilder.Paint(Bit(parts, PrimitiveType.Cube, new Vector3(0.02f, 0.005f, 0.1f), new Vector3(0.11f, Foot + 0.0625f, -0.01f)), "ItemPutterLine",
+                    colour, 0.5f);
+                PropBuilder.Paint(Bit(parts, PrimitiveType.Cube, new Vector3(0.25f, 0.016f, 0.005f), new Vector3(0.11f, Foot + 0.04f, 0.0475f)), "ItemPutterLine",
+                    colour, 0.5f);
+                break;
+        }
         return shaft;
     }
 
-    static GameObject Part(GameObject on, PrimitiveType type, Vector3 scale, Vector3 at)
+    static GameObject Bit(Transform parts, PrimitiveType type, Vector3 size, Vector3 at)
     {
-        var part = GameObject.CreatePrimitive(type);
-        Object.DestroyImmediate(part.GetComponent<Collider>());
-        part.transform.SetParent(on.transform, false);
-        part.transform.localPosition = at;
-        part.transform.localScale = scale;
-        return part;
+        var bit = GameObject.CreatePrimitive(type);
+        Object.DestroyImmediate(bit.GetComponent<Collider>());
+        bit.transform.SetParent(parts, false);
+        bit.transform.localPosition = at;
+        bit.transform.localScale = size;
+        return bit;
     }
 
     static GameObject Solid(PrimitiveType type, Vector3 scale)

@@ -1,9 +1,9 @@
 using UnityEngine;
 
-// What holding a club shows (GolfClubPlay.cs): the buttons' hints under the cast bar's place, the shot meter while it
-// fills (drawn like a cast's bar: a dark frame, a gold fill with a bright edge, the power and the metres it would go),
-// the aim line on the ground from the addressed ball as far as the shot would go, and the hole's marker with its
-// distance in metres while the hole button is held.
+// What holding a club shows (GolfClubPlay.cs): the buttons' hints under the cast bar's place (the club's name in its
+// colour, ClubLooks), the shot meter while it fills (drawn like a cast's bar: a dark frame, a gold fill with a bright
+// edge, the power and the metres it would go), the aim line on the ground from the addressed ball as far as the shot
+// would go, and the hole's marker with its distance in metres while the hole button is held.
 public partial class GolfClubPlay
 {
     const float HintTop = 0.79f, MeterWidth = 320f, MeterHeight = 16f, EdgeWidth = 3f;
@@ -30,7 +30,7 @@ public partial class GolfClubPlay
             Stance.Aiming => $"let go of {holeKey} to drop your hole  ·  {backKey} stop",
             _ => $"{ballKey} {(lift ? "pick up your ball" : "put your ball down")}  ·  {shotKey} address the ball  ·  hold {holeKey} drop a hole",
         };
-        return $"<color=#ffd24a><b>{ClubName}</b></color>   " + (pad ? PadGlyphs.Text(text) : text);
+        return $"<color={ClubLooks.Hex(ClubKind)}><b>{ClubName}</b></color>   " + (pad ? PadGlyphs.Text(text) : text);
     }
 
     void OnGUI()
