@@ -414,6 +414,15 @@ touch them.
 **Height step**
 : One unit of a cell's `Height`: 0.5 m raised or dug.
 
+**Chance port / chance site / dice, counted and deck adapters** *(proposed, `docs/design/engine-in-boat-game.md`)*
+: The **chance port** is the one door the core's shared state draws chance through (today `World.Rand`/`Roll`).
+  A **chance site** is a named place in the core that draws (fire spread, smoke, a reaction's chance, an attack
+  roll). The rules pick an **adapter** per site: **dice** (today's seeded stream, so the goldens stay put),
+  **counted** (no draw: a chance adds up per site and cell until it reaches a threshold set by the cell's place, as
+  heat builds in the boat game's patches) or **deck** (a seeded deck per site, dealt in order and shuffled again
+  when spent). All three are the same on every peer. *Not* the generator's seeded recipes (`PlanRng`, `WorldHash`)
+  or the view's own randomness.
+
 **System** (in the core)
 : A pass over the world's data with a fixed place in the tick (D9). A game mode's is a class in the core's
   `Runtime/Play/` named for the mode (`CourseSystem`, ...), owned by the world (`World.CourseSystem`) and run where
