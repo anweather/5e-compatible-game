@@ -11,14 +11,16 @@ using UnityEngine;
 // new toy is a row there. This only draws the shed round them, from primitives at play: four posts, a roof, a back
 // wall and half walls at the sides (their colliders keep a ball or a wizard out, as walls do; nothing in the core),
 // a sign board over the door saying what it is, and the rack along the back wall (ToyRack), a slot per toy on the
-// rack's cells, where a toy nobody has taken stands. A grid add-on: a map without the block has none.
+// rack's cells, where a toy nobody has taken stands. The terrains' detail grass is cleared off its floor and a little
+// round it with each regrounding (ClearGrass), on their play-time data, so none pokes up through the rack and nothing
+// saved changes. A grid add-on: a map without the block has none.
 [RequireComponent(typeof(ChemGrid))]
 [GridAddOn(GridStage.Grid, 70)]
 public class GameHouse : MonoBehaviour
 {
     public const string Key = "games";
     public const int Wide = 5, Deep = 3;
-    const float Tall = 2.8f, Post = 0.18f, Board = 0.12f, HalfWall = 1.1f, RegroundEvery = 1f, SignWide = 0.6f, SignHigh = 0.45f;
+    const float Tall = 2.8f, Post = 0.18f, Board = 0.12f, HalfWall = 1.1f, RegroundEvery = 1f, SignWide = 0.6f, SignHigh = 0.45f, GrassMargin = 0.4f;
     const string SignText = "Game House";
 
     public sealed class File
@@ -215,6 +217,49 @@ public class GameHouse : MonoBehaviour
             }
         at.y = lowest - 0.05f;
         shed.SetPositionAndRotation(at, Quaternion.LookRotation(Facing(Door)));
+        ClearGrass();
+    }
+
+    void ClearGrass()
+    {
+        var terrains = LandFaces.Terrains;
+        if (terrains == null) return;
+        float halfW = Wide * grid.cellSize / 2f + GrassMargin, halfD = Deep * grid.cellSize / 2f + GrassMargin;
+        var min = new Vector3(float.MaxValue, 0f, float.MaxValue);
+        var max = new Vector3(float.MinValue, 0f, float.MinValue);
+        foreach (var (sx, sz) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
+        {
+            var p = shed.TransformPoint(new Vector3(sx * halfW, 0f, sz * halfD));
+            min = Vector3.Min(min, p);
+            max = Vector3.Max(max, p);
+        }
+        var seen = new HashSet<Terrain>();
+        foreach (var p in new[] { min, max, new Vector3(min.x, 0f, max.z), new Vector3(max.x, 0f, min.z) })
+        {
+            var terrain = terrains.TerrainAt(p);
+            if (terrain != null && terrain.terrainData != null && seen.Add(terrain)) ClearDetail(terrain, min, max);
+        }
+    }
+
+    public static void ClearDetail(Terrain terrain, Vector3 min, Vector3 max)
+    {
+        var data = terrain.terrainData;
+        int res = data.detailResolution;
+        var origin = terrain.transform.position;
+        int x0 = Mathf.Clamp(Mathf.FloorToInt((min.x - origin.x) / data.size.x * res), 0, res - 1);
+        int z0 = Mathf.Clamp(Mathf.FloorToInt((min.z - origin.z) / data.size.z * res), 0, res - 1);
+        int x1 = Mathf.Clamp(Mathf.CeilToInt((max.x - origin.x) / data.size.x * res), 0, res - 1);
+        int z1 = Mathf.Clamp(Mathf.CeilToInt((max.z - origin.z) / data.size.z * res), 0, res - 1);
+        if (x1 < x0 || z1 < z0 || res == 0) return;
+        for (int layer = 0; layer < data.detailPrototypes.Length; layer++)
+        {
+            var map = data.GetDetailLayer(x0, z0, x1 - x0 + 1, z1 - z0 + 1, layer);
+            bool any = false;
+            foreach (int n in map) any |= n != 0;
+            if (!any) continue;
+            System.Array.Clear(map, 0, map.Length);
+            data.SetDetailLayer(x0, z0, layer, map);
+        }
     }
 
     void Update()

@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using Chem;
 using NUnit.Framework;
+using UnityEngine;
 
 // The game house's data (docs/design/game-house.md): each map whose map.json places one has four sets of golf's three clubs lying on the
 // house's cells in its things (the valley's things.json and the hills' map.json "things"; the Scale Island's come from the valley's
@@ -13,6 +14,34 @@ public class GameHouseTests
     const int NearSpawnCells = 12;
 
     static string Map(string id) => Path.Combine(ChemGrid.Folders.Repo, "world", "maps", id);
+
+    [Test]
+    public void TheGrassIsClearedOffTheFloorAndNowhereElse()
+    {
+        var data = new TerrainData { size = new Vector3(64f, 10f, 64f) };
+        data.SetDetailResolution(64, 8);
+        data.detailPrototypes = new[] { new DetailPrototype { renderMode = DetailRenderMode.Grass, usePrototypeMesh = false } };
+        var full = new int[64, 64];
+        for (int z = 0; z < 64; z++)
+            for (int x = 0; x < 64; x++) full[z, x] = 4;
+        data.SetDetailLayer(0, 0, 0, full);
+        var go = Terrain.CreateTerrainGameObject(data);
+        try
+        {
+            go.transform.position = new Vector3(100f, 0f, 200f);
+            GameHouse.ClearDetail(go.GetComponent<Terrain>(), new Vector3(110f, 0f, 220f), new Vector3(118f, 0f, 225f));
+            var after = data.GetDetailLayer(0, 0, 64, 64, 0);
+            Assert.That(after[22, 14], Is.Zero, "on the floor");
+            Assert.That(after[20, 10], Is.Zero, "its corner");
+            Assert.That(after[30, 14], Is.EqualTo(4), "beyond it");
+            Assert.That(after[22, 30], Is.EqualTo(4), "beyond it");
+        }
+        finally
+        {
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(data);
+        }
+    }
 
     [TestCase("valley")]
     [TestCase("hills-12x10")]
