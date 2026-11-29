@@ -93,7 +93,7 @@ public static class ProbeScenarios
         new Entry("clubs", typeof(ClubsProbe), 150f,
             "Golf's clubs on the map the Editor plays (unity/Temp/map: the valley, hills-12x10 or scale-12x10; docs/design/golf-clubs.md, game-house.md): the game house by the spawn with four sets of clubs on its rack; " +
             "a driver taken (the shoulders golf's, the hints), a ball put down, addressed and stepped back from with B on a virtual pad (the club kept), addressed again, the shot meter filled and the ball driven past 64 cells for one stroke on a way that's dry ground; " +
-            "a hole dropped a few cells on, the putter fetched and the ball putted in; a new ball nudged by Gust of Wind without a stroke; the pad's B, free, throws the club. Shots with --shots: house, holding, meter, flight, hole-from-far."),
+            "a hole dropped a few cells on, the putter fetched and the ball putted in; a new ball nudged by Gust of Wind without a stroke; the pad's B, free, throws the club. Shots with --shots: house, rack-standing, rack-set, holding, meter, flight, hole-from-far."),
         new Entry("feel", typeof(FeelProbe), 280f,
             "What a hand on the controls should feel, on a virtual pad and keyboard: running onto ice and Frost's glaze keeps the speed and slides, snow and a bank slow " +
             "the wizard to the rules' share; F cracks then breaks a pane; F and Square knock a crate, F the ball, by CastFeel's strength, the arm reaching it, a hit-stop, one landing (a miss too, and off still), the same ticks with and without the stop; Plant Growth charged on burnt ground and Wall of " +
@@ -746,12 +746,12 @@ public class SmokeProbe : ProbeScenario
         int placed = live.Count(t =>
         {
             var data = World.ThingsNow.Find(t.id);
-            return data != null && data.Kind == t.prop.kind && grid.CellAt(t.prop.transform.position) == new Vector2Int(data.CellX, data.CellY);
+            return data != null && data.Kind == t.prop.kind && (t.prop.Racked || grid.CellAt(t.prop.transform.position) == new Vector2Int(data.CellX, data.CellY));
         });
         int loaded = spawner != null ? World.ThingsNow.All.Count(t => spawner.IsLoaded(t.ChunkX, t.ChunkY)) : World.ThingsNow.Count;
         Metric("things_spawned", live.Count);
         Check("things_spawned", live.Count > 0 && live.Count == loaded && placed == live.Count,
-            $"{live.Count}/{loaded} things of the loaded chunks spawned from world/things.json ({World.ThingsNow.Count} on the map), {placed} on their own cell with their kind");
+            $"{live.Count}/{loaded} things of the loaded chunks spawned from world/things.json ({World.ThingsNow.Count} on the map), {placed} on their own cell (or in a rack) with their kind");
     }
 }
 
