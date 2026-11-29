@@ -29,7 +29,7 @@ namespace Chem.Mcp
 
             var builder = Host.CreateApplicationBuilder(Array.Empty<string>());
             builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
-            var bench = new Workbench(folders);
+            var bench = new Workbench(folders) { Modes = w => GolfMode.Install(DragonMode.Install(w)) };
             int here = Array.IndexOf(args, "--here");
             if (here >= 0 && here + 1 < args.Length && args[here + 1].Split(',') is { Length: 2 } xy
                 && int.TryParse(xy[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int x) && int.TryParse(xy[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int y))
@@ -42,7 +42,6 @@ namespace Chem.Mcp
             builder.Build().Run();
         }
 
-        // The repo's folders above a server started inside it, with no player, so a save goes to rules/mods.
         static GameFolders InRepo(string start)
         {
             try
@@ -55,7 +54,6 @@ namespace Chem.Mcp
             }
         }
 
-        // Each RulesTool method as the SDK's tool: its name, its Description and its parameters' are read from there.
         static McpServerTool[] Tools(RulesTools tools) =>
             typeof(RulesTools).GetMethods()
                 .Select(m => (method: m, tool: m.GetCustomAttribute<RulesToolAttribute>()))

@@ -16,7 +16,6 @@ namespace Chem.HoldCurve
         static int? points;
         static bool idle;
 
-        // A new player: fire in the right hand, then whatever the unlocks give, spending each run's points on the next.
         static int Journey(Rules rules, string worldDir, int minutes)
         {
             var p = rules.Sim.Hold;
@@ -38,7 +37,6 @@ namespace Chem.HoldCurve
             return 0;
         }
 
-        // What a new player holds in the second hand: water once it has it, or fire.
         static string Second(Rules rules, int have)
         {
             foreach (var u in rules.Sim.Hold.Unlocks)
@@ -79,7 +77,7 @@ namespace Chem.HoldCurve
                 {
                     var run = new HoldRun(rules, worldDir, (uint)seed, p, (set[0], set[1]), null, points) { Idle = idle };
                     run.Play(minutes * 60);
-                    if (run.World.HoldRunning) Console.Error.WriteLine($"still going: {set[0]}+{set[1]} seed {seed} wave {run.LastWave}, by the heart {string.Join(" ", Around(run.World))}; {string.Join(" ", run.World.Raiders.Take(6).Select(r => $"{r.Kind}@{r.X},{r.Y} hp {r.Hp}"))}");
+                    if (run.World.HoldRunning()) Console.Error.WriteLine($"still going: {set[0]}+{set[1]} seed {seed} wave {run.LastWave}, by the heart {string.Join(" ", Around(run.World))}; {string.Join(" ", run.World.Raiders.Take(6).Select(r => $"{r.Kind}@{r.X},{r.Y} hp {r.Hp}"))}");
                     return run;
                 }).ToList();
                 double tps = rules.Sim.TicksPerSecond * 60.0;
@@ -89,10 +87,9 @@ namespace Chem.HoldCurve
             return 0;
         }
 
-        // What stands round the heart: a run that stalls has usually lost its way to it.
         static IEnumerable<string> Around(World w)
         {
-            var (x, y) = w.HoldSite.Heart;
+            var (x, y) = w.HoldSite().Heart;
             for (int dy = -2; dy <= 2; dy++) yield return string.Join(",", Enumerable.Range(-2, 5).Select(dx => w.At(x + dx, y + dy).T));
         }
 
@@ -115,7 +112,7 @@ namespace Chem.HoldCurve
                 }).ToList();
                 int start = m.Health > 0 ? m.Health : rules.Sim.Hold.Health;
                 int tps = rules.Sim.TicksPerSecond;
-                Console.WriteLine($"{name,-21} {string.Join(" ", runs.Select(r => start - Math.Max(0, r.World.Hold.Health))),-22} {string.Join(" ", runs.Select(r => r.Ticks / tps)),-20} {runs.Count(r => r.LastWave > m.Wave)}/{seeds}");
+                Console.WriteLine($"{name,-21} {string.Join(" ", runs.Select(r => start - Math.Max(0, r.World.Hold().Health))),-22} {string.Join(" ", runs.Select(r => r.Ticks / tps)),-20} {runs.Count(r => r.LastWave > m.Wave)}/{seeds}");
             }
             return 0;
         }

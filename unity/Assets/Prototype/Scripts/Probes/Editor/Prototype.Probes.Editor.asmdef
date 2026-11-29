@@ -1,0 +1,41 @@
+{
+    "name": "Prototype.Probes.Editor",
+    "rootNamespace": "",
+    "references": [
+        "Prototype.Probes",
+        "Prototype.Shell",
+        "Prototype.Net",
+        "Prototype.Game.Editor",
+        "Prototype.Punchy",
+        "Prototype.Kit",
+        "Prototype.World",
+        "Prototype.Land",
+        "Prototype.Village",
+        "Prototype.Player",
+        "Prototype.Fauna",
+        "Prototype.Modes",
+        "Prototype.Chat",
+        "Chemistry",
+        "Chem.Land",
+        "Chem.Play",
+        "Chemistry.Mcp",
+        "Prototype.Analyzers",
+        "Unity.InputSystem",
+        "Unity.Pipeline",
+        "Unity.Pipeline.Attributes",
+        "Unity.Pipeline.Editor",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

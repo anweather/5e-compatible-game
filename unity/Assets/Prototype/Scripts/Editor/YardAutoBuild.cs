@@ -14,6 +14,8 @@ using UnityEngine.SceneManagement;
 // It also rebuilds a yard whose network ids aren't the stable ones
 // (StableNetworkIds: one built before them), or other machines can't join it,
 // one built before the species were rows, whose villages name no folk, and one whose grass is the pack's heavy tufts.
+// After a script reload it skips the check (it reads the 5 MB scene twice) when the scene, the network prefab list, the
+// ground template and this code are all as they were when it last passed in this Editor session.
 [InitializeOnLoad]
 public static class YardAutoBuild
 {
@@ -25,22 +27,30 @@ public static class YardAutoBuild
         BuildWhenFree();
     }
 
-    /// <summary>Checks (and builds if needed) on the next Editor update that isn't importing or compiling.</summary>
     internal static void BuildWhenFree()
     {
         EditorApplication.update -= FirstFreeUpdate;
         EditorApplication.update += FirstFreeUpdate;
     }
 
-    // Once, on the first Editor update that isn't busy importing or compiling.
     static void FirstFreeUpdate()
     {
         if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
         EditorApplication.update -= FirstFreeUpdate;
+        if (SessionState.GetString(CheckedKey, "") == CheckedInputs()) return;
         BuildIfMissing();
     }
 
-    /// <summary>Builds the yard if its scene doesn't exist (or has unstable network ids) and the Editor is free to.</summary>
+    const string CheckedKey = "YardAutoBuild.checked";
+
+    internal static string CheckedInputs()
+    {
+        static string Stamp(string path) =>
+            File.Exists(path) ? $"{new FileInfo(path).Length}@{File.GetLastWriteTimeUtc(path).Ticks}" : "none";
+        return string.Join("|", Stamp(ScenePath), Stamp(ChemYardBuilder.ThingPrefabsPath), Stamp(LightTufts.Template),
+            typeof(YardAutoBuild).Assembly.ManifestModule.ModuleVersionId.ToString());
+    }
+
     public static void BuildIfMissing()
     {
         if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -50,12 +60,16 @@ public static class YardAutoBuild
             var unstable = ChemYardBuilder.UnstableNetworkIds();
             bool assetFolk = File.ReadAllText(ScenePath).Contains("residents: {fileID", System.StringComparison.Ordinal);
             bool heavyGrass = LightTufts.GroundHasPackTufts() || LightTufts.GroundGrassCastsShadows();
-            if (unstable.Count == 0 && !assetFolk && !heavyGrass) return;
+            if (unstable.Count == 0 && !assetFolk && !heavyGrass)
+            {
+                SessionState.SetString(CheckedKey, CheckedInputs());
+                return;
+            }
             if (assetFolk) why = "The yard's villages name their folk by asset, from before rules/fauna.json";
             else if (heavyGrass) why = "The ground's grass is the terrain pack's own heavy tufts or casts shadows, from before LightTufts";
             else why = $"The yard's network ids aren't the same as other machines' ({string.Join(", ", unstable)})";
         }
-        if (AssetPackRestore.Busy) return; // Finished calls back when it's done
+        if (AssetPackRestore.Busy) return;
         if (!AssetPackRestore.AllPresent)
         {
             Debug.LogWarning($"{ScenePath} isn't built yet: run Prototype > Restore Asset Packs, and the yard builds when it finishes.");
@@ -64,14 +78,9 @@ public static class YardAutoBuild
         if (!ClearForBuild()) return;
         Debug.Log($"{why}; building it.");
         ChemYardBuilder.Build();
-        // The trees the yard just repaired are what the impostors are baked from.
         TreeImpostorBaker.BakeMissing();
     }
 
-    // An automatic build must never stop at a "save changes?" dialog. The yard
-    // itself, open after its file was deleted, has nothing to keep, so it's
-    // replaced by an empty scene. Any other scene with unsaved changes might be
-    // someone's work: then nothing is built and the log says how to build.
     static bool ClearForBuild()
     {
         bool yardOpen = false;
@@ -90,12 +99,9 @@ public static class YardAutoBuild
     }
 }
 
-// Notices the yard scene being deleted by anything outside the builder (a pull,
-// a checkout) and builds it again once the Editor is free.
 class YardDeletedWatcher : AssetPostprocessor
 {
-    // Unity calls this message with a fixed signature; only the deleted paths matter here.
-#pragma warning disable S1172 // Unused method parameter
+#pragma warning disable S1172
     static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
 #pragma warning restore S1172
     {

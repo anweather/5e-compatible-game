@@ -1,3 +1,4 @@
+// The valley's puzzles (world/puzzles.json, WorldPuzzles.cs): the meadow coil by spell golf's hole.
 using System;
 using System.IO;
 using System.Linq;
@@ -5,7 +6,6 @@ using NUnit.Framework;
 
 namespace Chem.Tests
 {
-    /// <summary>The valley's puzzles (world/puzzles.json, WorldPuzzles.cs): the meadow coil by spell golf's hole.</summary>
     [Category("Simulation")]
     public class PuzzleTests
     {
@@ -30,13 +30,14 @@ namespace Chem.Tests
             var p = MeadowCoil;
             var valley = TerrainGrid.Valley();
             Assert.That(valley.InGrid(p.X, p.Y) && valley.InGrid(p.X + p.Width - 1, p.Y + p.Height - 1));
-            var course = GolfCommand.Load(ChemistryTests.WorldDir()).Value;
+            var course = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(ChemistryTests.WorldDir(), "golf.json")));
+            int teeX = (int)course["tee"][0], teeY = (int)course["tee"][1], holeX = (int)course["hole"][0], holeY = (int)course["hole"][1];
             int m = R.Sim.Golf.Margin;
-            int x0 = Math.Min(course.TeeX, course.HoleX) - m, x1 = Math.Max(course.TeeX, course.HoleX) + m;
-            int y0 = Math.Min(course.TeeY, course.HoleY) - m, y1 = Math.Max(course.TeeY, course.HoleY) + m;
+            int x0 = Math.Min(teeX, holeX) - m, x1 = Math.Max(teeX, holeX) + m;
+            int y0 = Math.Min(teeY, holeY) - m, y1 = Math.Max(teeY, holeY) + m;
             foreach (var (x, y, _, _) in p.Cells())
                 Assert.That(x < x0 || x > x1 || y < y0 || y > y1, $"({x}, {y}) is on the course");
-            int near = p.Cells().Min(c => Math.Max(Math.Abs(c.x - course.HoleX), Math.Abs(c.y - course.HoleY)));
+            int near = p.Cells().Min(c => Math.Max(Math.Abs(c.x - holeX), Math.Abs(c.y - holeY)));
             Assert.That(near, Is.LessThan(40), "within sight of the hole");
             foreach (var v in VillageLayout.Load(ChemistryTests.WorldDir()))
                 Assert.That(Math.Max(Math.Abs(p.X - v.X), Math.Abs(p.Y - v.Y)), Is.GreaterThan(40), v.Name);
@@ -57,7 +58,6 @@ namespace Chem.Tests
             w.Step();
             Assert.That(w.At(gate.x, gate.y).T, Is.EqualTo("gate"), "still shut before the bolt");
 
-            // A coil somewhere else in the valley, powered, doesn't open the puzzle's gate.
             w.At(40, 40).T = "coil";
             w.At(40, 40).Charge = 2;
             w.Step();
@@ -73,8 +73,6 @@ namespace Chem.Tests
         [Test]
         public void TwoLinkedPuzzlesDontOpenEachOther()
         {
-            // A coil linked to its gate (World.LinkGate) opens that gate alone, and no gate no one linked; a coil no one
-            // linked opens only the gates no one linked. Ported from sandbox/test/machines.test.ts, with its golden.
             var w = new World(R, 20, 9, 12, "dirt");
             w.At(4, 1).T = "coil";
             w.At(9, 1).T = "gate";
@@ -99,7 +97,6 @@ namespace Chem.Tests
             Assert.That(w.At(16, 7).T, Is.EqualTo("gate_open"), "the coil no one linked opens the gate no one linked");
             Assert.That(w.At(9, 7).T, Is.EqualTo("gate"), "and still not B's");
 
-            // Through a save, the links hold.
             var back = World.Load(w.Save(new Blank()), R, new Blank());
             back.At(4, 7).Charge = 2;
             back.Step();

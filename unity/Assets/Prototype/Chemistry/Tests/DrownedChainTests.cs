@@ -14,16 +14,13 @@ namespace Chem.Tests
         const string Id = "drowned-chain";
         const int Ticks = 120;
 
-        // The folder's hash (MapIdentity.Hash): moves with any change to its files, on purpose; set it again when they change.
         const string FolderHash = "90740b0414af4dea";
-        // The world's cells as built, and after the casts below and Ticks ticks.
         const string BuiltHash = "226107d1";
         const string RunHash = "a2df7c5d";
 
         static Rules R => ChemistryTests.R;
-        static string Dir => Path.Combine(ChemistryTests.Folders.Maps, Id);
+        static string Dir => Path.Combine(LandFolders.Folders.Maps, Id);
 
-        // The characters cells.txt uses, as ChemGrid.Legend has them.
         static void PaintCell(World w, int x, int y, char ch)
         {
             switch (ch)
@@ -44,8 +41,6 @@ namespace Chem.Tests
             }
         }
 
-        // The world from the folder as ChemGrid.MapWorld makes it: the cells, the land, then the optional files laid over
-        // them (puzzles, stamps, rows, golf, the Hold), each simply absent here; its reach the chunks round the spawn.
         static World Build()
         {
             var map = MapFile.Load(Dir);
@@ -58,8 +53,7 @@ namespace Chem.Tests
             WorldPuzzles.Load(Dir).LayInto(w);
             Assert.That(MapStamps.Load(Dir).LayInto(w), Is.Empty);
             WorldBuildings.Load(Dir).LayInto(w);
-            if (GolfCommand.Load(Dir) is { } hole) w.ApplyGolf(hole);
-            if (WorldHold.Load(Dir) is { } hold) w.SetHold(hold);
+            w.MapLaid(Dir);
             w.KeepStart();
             w.SetAllActive(false);
             int cx = map.Spawn.x / Chunks.Size, cy = map.Spawn.y / Chunks.Size;
@@ -68,7 +62,6 @@ namespace Chem.Tests
             return w;
         }
 
-        // Fire on the start's grass, water poured on it, a trench dug from the beach into the sea, then the ticks.
         static string Run()
         {
             var w = Build();
@@ -104,7 +97,6 @@ namespace Chem.Tests
         [Test]
         public void ItsCellsAreItsLand()
         {
-            // Sea where the land is under the sea level and nowhere else: what MapCheck can't see, since it reads the two apart.
             var map = MapFile.Load(Dir);
             var rows = MapFile.ReadCells(Dir).Split('\n');
             var land = LandFile.Read(File.ReadAllText(Path.Combine(Dir, MapFile.LandName)), map.W, map.H);
@@ -118,7 +110,6 @@ namespace Chem.Tests
             Assert.That(GroundPack.In(Dir), Is.False, "no ground/");
             foreach (string file in new[] { "golf.json", CourseLayout.FileName, WorldPuzzles.FileName, WorldHold.FileName, MapStamps.FileName, WorldBuildings.FileName })
                 Assert.That(File.Exists(Path.Combine(Dir, file)), Is.False, file);
-            Assert.That(GolfCommand.Load(Dir), Is.Null);
             Assert.That(WorldHold.Load(Dir), Is.Null);
             Assert.That(WorldPuzzles.Load(Dir).All, Is.Empty);
             Assert.That(WorldBuildings.Load(Dir).FileRows, Is.Empty);
@@ -154,19 +145,19 @@ namespace Chem.Tests
             string hash = MapIdentity.Hash(Dir);
             Assert.That(MapIdentity.Hash(Dir), Is.EqualTo(hash));
             Assert.That(hash, Is.EqualTo(FolderHash), "the folder as committed; set it again when its files change");
-            Assert.That(hash, Is.Not.EqualTo(MapIdentity.Hash(Path.Combine(ChemistryTests.Folders.Maps, GameFolders.DefaultMap))));
+            Assert.That(hash, Is.Not.EqualTo(MapIdentity.Hash(Path.Combine(LandFolders.Folders.Maps, GameFolders.DefaultMap))));
         }
 
         [Test]
         public void APeerWithOnlyTheValleyIsTurnedAway()
         {
-            string valley = GameFolders.DefaultMap + ":" + MapIdentity.Hash(Path.Combine(ChemistryTests.Folders.Maps, GameFolders.DefaultMap));
+            string valley = GameFolders.DefaultMap + ":" + MapIdentity.Hash(Path.Combine(LandFolders.Folders.Maps, GameFolders.DefaultMap));
             string chain = Id + ":" + MapIdentity.Hash(Dir);
             var name = MapFile.Load(Dir).Name;
             Assert.That(MapIdentity.Refusal(Id, name, MapIdentity.Hash(Dir), valley), Is.EqualTo("The host is on The Drowned Chain, but your copy doesn't have that map."));
             Assert.That(MapIdentity.Refusal(Id, name, MapIdentity.Hash(Dir), valley + "," + Id + ":0123456789abcdef"), Is.EqualTo("The host is on The Drowned Chain, but your copy of that map is different."));
             Assert.That(MapIdentity.Refusal(Id, name, MapIdentity.Hash(Dir), valley + "," + chain), Is.Null);
-            Assert.That(MapIdentity.Offered(ChemistryTests.Folders), Does.Contain(chain));
+            Assert.That(MapIdentity.Offered(LandFolders.Folders), Does.Contain(chain));
         }
     }
 }

@@ -1,13 +1,11 @@
+// The defense field (Play/DefenseSystem.cs, RaiderSystem.cs). Ported from sandbox/test/defense.test.ts;
+// the golden numbers come from running the same script there.
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 
 namespace Chem.Tests
 {
-    /// <summary>
-    /// The defense field (World.Defense.cs, World.Raiders.cs). Ported from sandbox/test/defense.test.ts;
-    /// the golden numbers come from running the same script there.
-    /// </summary>
     [Category("Simulation")]
     public class DefenseTests
     {
@@ -15,7 +13,7 @@ namespace Chem.Tests
 
         static Rules R => rules ??= Rules.Load(ChemistryTests.RulesDir());
 
-        static World Room(int w, int h, uint seed = 7) => ChemistryTests.Room(w, h, seed, R);
+        static World Room(int w, int h, uint seed = 7) => PlayModes.Install(ChemistryTests.Room(w, h, seed, R));
 
         static void Run(World w, int ticks) { for (int i = 0; i < ticks; i++) w.Step(); }
 
@@ -23,7 +21,6 @@ namespace Chem.Tests
 
         static readonly DefenseCommand Field = Start(2, 7, 36, 7);
 
-        /// <summary>The same script as the sandbox's goldenWave: raiders walk, one is burnt, a wall reroutes them, a pool is shocked.</summary>
         static World GoldenWave(uint seed)
         {
             var w = Room(40, 15, seed);
@@ -32,17 +29,16 @@ namespace Chem.Tests
             var first = w.Raiders[0];
             w.Cast("fire-bolt", first.X, first.Y, 1);
             Run(w, 20);
-            w.Cast("wall-of-stone", 20, 4, 2); // across the way, x 20, y 4..9
+            w.Cast("wall-of-stone", 20, 4, 2);
             Run(w, 30);
             var lead = w.Raiders[0];
             w.Cast("create-water", lead.X, lead.Y, 1);
             Run(w, 2);
-            w.Cast("shocking-grasp", lead.X, lead.Y, 1); // where it has waded to
+            w.Cast("shocking-grasp", lead.X, lead.Y, 1);
             Run(w, 300);
             return w;
         }
 
-        // Every square any raider stood on over some ticks.
         static HashSet<(int, int)> Watch(World w, int ticks)
         {
             var seen = new HashSet<(int, int)>();
@@ -76,7 +72,7 @@ namespace Chem.Tests
             Run(w, p.SpawnEvery);
             Assert.That(w.Raiders.Count, Is.EqualTo(2));
             Assert.That(w.Raiders[0].X, Is.GreaterThan(2), "the first is on its way east");
-            Assert.That(w.DefenseLeft, Is.EqualTo(World.WaveSize(p, 1)));
+            Assert.That(w.DefenseLeft(), Is.EqualTo(DefenseSystem.WaveSize(p, 1)));
         }
 
         [Test]
@@ -98,7 +94,7 @@ namespace Chem.Tests
             w.ApplyDefense(Field);
             Run(w, 400);
             Assert.That(Enumerable.Range(1, 13).Any(y => !w.IsRaisedWall(w.At(20, y))), "a raider battered its way through");
-            Assert.That(w.Defense.Lives, Is.LessThan(R.Sim.Defense.Lives));
+            Assert.That(w.Defense().Lives, Is.LessThan(R.Sim.Defense.Lives));
         }
 
         [Test]
@@ -144,10 +140,10 @@ namespace Chem.Tests
             var w = Room(12, 9);
             w.ApplyDefense(Start(3, 4, 6, 4));
             int lives = R.Sim.Defense.Lives;
-            for (int t = 0; t < 60 && w.Defense.Lives == lives; t++) w.Step();
-            Assert.That(w.Defense.Lives, Is.EqualTo(lives - 1));
-            for (int t = 0; t < 2000 && w.Defense.Phase == DefensePhase.Running; t++) w.Step();
-            Assert.That(w.Defense.Phase, Is.EqualTo(DefensePhase.Lost));
+            for (int t = 0; t < 60 && w.Defense().Lives == lives; t++) w.Step();
+            Assert.That(w.Defense().Lives, Is.EqualTo(lives - 1));
+            for (int t = 0; t < 2000 && w.Defense().Phase == DefensePhase.Running; t++) w.Step();
+            Assert.That(w.Defense().Phase, Is.EqualTo(DefensePhase.Lost));
             Assert.That(w.Raiders, Is.Empty);
         }
 
@@ -157,23 +153,23 @@ namespace Chem.Tests
             var w = Room(40, 15);
             w.ApplyDefense(Field);
             var p = R.Sim.Defense;
-            for (int t = 0; t < 3000 && w.Defense.Wave == 1; t++)
+            for (int t = 0; t < 3000 && w.Defense().Wave == 1; t++)
             {
                 w.Step();
                 foreach (var r in w.Raiders.ToList()) w.Cast("fire-bolt", r.X, r.Y, 3);
             }
-            Assert.That(w.Defense.Wave, Is.EqualTo(2));
-            Assert.That(w.Defense.ToSpawn, Is.EqualTo(World.WaveSize(p, 2)));
-            Assert.That(w.Defense.NextSpawn, Is.EqualTo(w.Tick + p.BetweenWaves));
-            for (int t = 0; t < 6000 && w.Defense.Phase == DefensePhase.Running; t++)
+            Assert.That(w.Defense().Wave, Is.EqualTo(2));
+            Assert.That(w.Defense().ToSpawn, Is.EqualTo(DefenseSystem.WaveSize(p, 2)));
+            Assert.That(w.Defense().NextSpawn, Is.EqualTo(w.Tick + p.BetweenWaves));
+            for (int t = 0; t < 6000 && w.Defense().Phase == DefensePhase.Running; t++)
             {
                 w.Step();
                 foreach (var r in w.Raiders.ToList()) w.Cast("fire-bolt", r.X, r.Y, 3);
             }
-            Assert.That(w.Defense.Phase, Is.EqualTo(DefensePhase.Won));
-            Assert.That(w.Defense.Wave, Is.EqualTo(p.Waves));
+            Assert.That(w.Defense().Phase, Is.EqualTo(DefensePhase.Won));
+            Assert.That(w.Defense().Wave, Is.EqualTo(p.Waves));
             w.ApplyDefense(Field);
-            Assert.That(w.Defense.Phase, Is.EqualTo(DefensePhase.Running), "start again after a win");
+            Assert.That(w.Defense().Phase, Is.EqualTo(DefensePhase.Running), "start again after a win");
         }
 
         [Test]
@@ -191,18 +187,18 @@ namespace Chem.Tests
             var replay = Room(40, 15);
             var timeline = TickBatch.Timeline(new[] { (80, new CastCommand("fireball", 12, 7, 1)) }, null, 200, defense: new[] { (5, Field) });
             for (int t = 1; t <= 200; t++) timeline[t].RunOn(replay, rs, out _);
-            Assert.That(replay.DefenseHash(), Is.EqualTo(live.DefenseHash()));
+            Assert.That(replay.Play().Defense.Hash(), Is.EqualTo(live.Play().Defense.Hash()));
             Assert.That(replay.CellHash(), Is.EqualTo(live.CellHash()));
-            Assert.That(live.Defense.Spawned, Is.GreaterThan(0));
+            Assert.That(live.Defense().Spawned, Is.GreaterThan(0));
         }
 
         [Test]
         public void TheDefenseIsDeterministicAndMatchesTheTsGolden()
         {
             World a = GoldenWave(11), b = GoldenWave(11);
-            Assert.That(a.DefenseText(), Is.EqualTo(b.DefenseText()));
-            Assert.That($"{a.DefenseHash()} {a.CellHash()} {a.RngState}", Is.EqualTo("19e78df2 e6f169fe 3663131637"));
-            Assert.That(a.DefenseText().Split('|')[0], Is.EqualTo("1/2/9/0/346/8"));
+            Assert.That(a.Play().Defense.Text(), Is.EqualTo(b.Play().Defense.Text()));
+            Assert.That($"{a.Play().Defense.Hash()} {a.CellHash()} {a.RngState}", Is.EqualTo("19e78df2 e6f169fe 3663131637"));
+            Assert.That(a.Play().Defense.Text().Split('|')[0], Is.EqualTo("1/2/9/0/346/8"));
             Assert.That(a.Raiders.Any(r => r.X == 21 && r.Y == 10), "one is round the wall's south end");
             Assert.That(a.Raiders.Any(r => a.At(r.X, r.Y).T == "mud" && r.StatusOf("snagged") > 0), "the rest are held in the mud the pool left");
         }

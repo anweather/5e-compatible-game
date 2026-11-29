@@ -30,9 +30,12 @@ Sonar's licence (source-available, free to use) is next to its DLL.
 **Scope.** Unity runs an analyzer that sits next to an `.asmdef` only on that
 assembly and on the assemblies that reference it. `Prototype.Analyzers.asmdef`
 (made real by the comment-only `AnalyzerScope.cs`) is referenced by
-`Chemistry`, `Chemistry.Tests` and `Prototype.AssetPacks.Editor`, and
-automatically by `Assembly-CSharp` and `Assembly-CSharp-Editor` (which hold
-`Scripts/` and `Scripts/Editor/`). Packs with their own `.asmdef` and Unity
+`Chemistry`, `Chemistry.Tests`, `Prototype.AssetPacks.Editor` and the game's
+`Prototype.Game`, `Prototype.Game.Editor` and `Prototype.Game.Tests` (which
+hold `Scripts/`, `Scripts/Editor/` and the Unity-only tests), the probes'
+`Prototype.Probes`, `Prototype.Probes.Editor` and `Prototype.Probes.Tests`
+(`Scripts/Probes/`), and
+automatically by `Assembly-CSharp` and `Assembly-CSharp-Editor`. Packs with their own `.asmdef` and Unity
 packages don't reference it, so they aren't analyzed. The exception is
 two Starter Assets tutorial files that have no `.asmdef`
 (`TutorialInfo/Scripts/Readme.cs` and `Editor/ReadmeEditor.cs`). They compile
@@ -47,7 +50,7 @@ core/ build reads the same file, so Unity and CI agree.
 **Reading a warning:**
 
 ```
-Assets/Prototype/Scripts/EventLog.cs(68,28): warning UNT0008: Unity objects should not use null propagation.
+Assets/Prototype/Scripts/Kit/EventLog.cs(68,28): warning UNT0008: Unity objects should not use null propagation.
           file                         line,column      rule        what is wrong
 ```
 
@@ -62,8 +65,8 @@ and `CA…`/`IDE…` at `learn.microsoft.com/dotnet/fundamentals/code-analysis/`
 
 1. **Build and test.** `core/Game.Core` (netstandard2.1, C# 9: D3's
    engine-free core) compiles `packages/com.anweather.chemistry-core/Runtime/*.cs` from
-   where Unity keeps them. `core/Game.Core.Tests` runs the same NUnit tests
-   Unity runs in EditMode. Every warning is an error, except cognitive
+   where Unity keeps them. The `core/Chem.<Module>.Tests` projects run the same NUnit tests
+   Unity runs in EditMode (`-s core/sweep.runsettings`: all of them). Every warning is an error, except cognitive
    complexity (`S3776`, see the baseline). The build also runs .NET's
    `latest-recommended` rules and the naming and code-style rules in the root
    `.editorconfig`.
@@ -195,8 +198,7 @@ build) on the Mac, both built at c11083e, over Unity Relay.
 
 ## Recommendations
 
-- Give `Scripts/` its own `.asmdef` (e.g. `Prototype`, referencing
-  `Chemistry`, `Prototype.Analyzers`, Unity.InputSystem and Cinemachine).
-  `Prototype.Analyzers` could then stop being auto-referenced, so
-  `Assembly-CSharp` (and the two pack tutorial files) would no longer be
-  analyzed, and the Scripts would compile separately from the packs.
+- `Scripts/` has its own asmdefs now (a layer each, `Prototype.Kit` to
+  `Prototype.Shell`, and the Editor and test assemblies), so `Prototype.Analyzers` could stop being
+  auto-referenced: then `Assembly-CSharp` (now only the two pack tutorial
+  files) would no longer be analyzed.

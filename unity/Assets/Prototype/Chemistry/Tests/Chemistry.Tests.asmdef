@@ -3,6 +3,10 @@
     "rootNamespace": "Chem.Tests",
     "references": [
         "Chemistry",
+        "Chem.Play.Dragon",
+        "Chem.Land",
+        "Chem.Play",
+        "Chem.Play.Golf",
         "Chemistry.Mcp",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",

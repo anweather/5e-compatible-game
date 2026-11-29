@@ -6,7 +6,8 @@
 // - Join / Resync (peer to host): send me a snapshot (Join: I've just come; Resync: I've desynced).
 // - Intent (peer to host): a command asked for, on a channel, with its input delay.
 // - Batch (host to all): a tick's batch, every channel's commands in it, in the channels' order.
-// - Hash (host to all): a hash window's parts (JoinSnapshot.PartNames), each FNV-1a 64 of its string.
+// - Hash (host to all): a hash window's parts (JoinSnapshot.PartNamesOf: the Sim's parts, then each mode's), each FNV-1a 64 of its string, then the chunks
+//   whose hash changed in the window (World.RefreshChunkHashes): x, y and the hash with bit 32 set, or 0 for none.
 // - Snapshot (host to a joiner): the net tick it was taken at, the host's tick then, the last reset's tick and the
 //   snapshot's text (JoinSnapshot.Text); the batches after it follow.
 // - ResetComing (host to all): an online reset is stamped for this tick (a countdown).
@@ -20,7 +21,6 @@ namespace Chem.Lockstep
 {
     internal enum LockstepKind : byte { Hello = 1, Join, Intent, Batch, Hash, Snapshot, ResetComing, Refused, Resync }
 
-    /// <summary>The host's hello: what a peer checks, and the map and start it builds, before it joins.</summary>
     public sealed class LockstepHello
     {
         public LockstepHello(int protocol, string rules, string map, IReadOnlyDictionary<string, string> start, IReadOnlyList<string> channels)
@@ -32,15 +32,10 @@ namespace Chem.Lockstep
             Channels = channels ?? System.Array.Empty<string>();
         }
 
-        /// <summary>The host's LockstepSession.Protocol.</summary>
         public int Protocol { get; }
-        /// <summary>The host's base rules' fingerprint (before any mod): a peer with other files can't follow it.</summary>
         public string Rules { get; }
-        /// <summary>The map the host plays (docs/design/maps-as-data.md): a peer on another builds the host's.</summary>
         public string Map { get; }
-        /// <summary>The host's start settings, by name (ours: the spawn it started in).</summary>
         public IReadOnlyDictionary<string, string> Start { get; }
-        /// <summary>The host's channels' names, in the order registered.</summary>
         public IReadOnlyList<string> Channels { get; }
 
         internal void Write(LockstepWriter w)
@@ -72,32 +67,37 @@ namespace Chem.Lockstep
         }
     }
 
-    /// <summary>A hash window this peer's world disagrees with the host's on: its tick and the parts that differ.</summary>
     public sealed class LockstepDesync
     {
         public LockstepDesync(int tick, IReadOnlyList<string> parts)
+            : this(tick, parts, System.Array.Empty<(int cx, int cy)>())
+        {
+        }
+
+        public LockstepDesync(int tick, IReadOnlyList<string> parts, IReadOnlyList<(int cx, int cy)> chunks)
         {
             Tick = tick;
             Parts = parts;
+            Chunks = chunks ?? System.Array.Empty<(int cx, int cy)>();
         }
 
         public int Tick { get; }
-        /// <summary>The checksum's parts that differ, by JoinSnapshot.PartNames.</summary>
         public IReadOnlyList<string> Parts { get; }
+        public IReadOnlyList<(int cx, int cy)> Chunks { get; }
 
-        /// <summary>What it means, for the log: other files, other rules, or a world gone its own way.</summary>
+        string Where => Chunks.Count == 0 ? "" : " in chunk " + string.Join(", ", Chunks.Select(c => $"({c.cx}, {c.cy})"));
+
         public string Text
         {
             get
             {
                 if (Parts.Contains("things")) return $"Desync at tick {Tick}: this peer's world/things.json differs from the host's, so props have different ids. Same files?";
                 if (Parts.Contains("rules")) return $"Desync at tick {Tick}: this peer runs different rules from the host's. Same mods, same files?";
-                return $"Desync at tick {Tick}: this world no longer matches the host's ({string.Join(", ", Parts)})";
+                return $"Desync at tick {Tick}: this world no longer matches the host's ({string.Join(", ", Parts)}){Where}";
             }
         }
     }
 
-    /// <summary>A command the host wouldn't take: its channel, the command, who asked and why.</summary>
     public sealed class LockstepRefusal
     {
         public LockstepRefusal(LockstepChannel channel, object command, PeerId peer, string why)
@@ -111,11 +111,9 @@ namespace Chem.Lockstep
         public LockstepChannel Channel { get; }
         public object Command { get; }
         public PeerId Peer { get; }
-        /// <summary>One sentence without its capital (RoomPolicy's style).</summary>
         public string Why { get; }
     }
 
-    /// <summary>Host: a command it took, stamped for a tick (what the view may show early: a cast's gesture).</summary>
     public sealed class LockstepTaken
     {
         public LockstepTaken(PeerId from, LockstepChannel channel, object command, int tick)

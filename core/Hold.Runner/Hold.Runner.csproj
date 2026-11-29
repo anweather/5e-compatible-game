@@ -16,5 +16,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Game.Core/Game.Core.csproj" />
+    <!-- The game modes (Chem.Play): its world plays them. -->
+    <ProjectReference Include="../Chem.Play/Chem.Play.csproj" />
+    <ProjectReference Include="../Chem.Play.Dragon/Chem.Play.Dragon.csproj" />
   </ItemGroup>
 </Project>

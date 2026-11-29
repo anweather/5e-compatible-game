@@ -14,7 +14,7 @@ namespace Chem.Tests
     {
         static VillageSpec Spec(int seed) => new VillageSpec { Name = "Test", X = 200, Y = 200, Seed = seed, Houses = 12 };
 
-        static bool Anywhere(int x, int y) => true;
+        internal static bool Anywhere(int x, int y) => true;
 
         [Test]
         public void TheSameSeedLaysTheSameVillage()
@@ -65,7 +65,6 @@ namespace Chem.Tests
             foreach (var lane in plan.Lanes) streets.UnionWith(lane.Cells());
             foreach (var b in plan.Buildings)
             {
-                // Two cells out from the middle of its front is street (one cell of verge, then the street).
                 var (dx, dy) = Sides.Step(b.Door);
                 var f = b.Footprint;
                 int fx = FrontEdge(dx, f.X, f.Right - 1), fy = FrontEdge(dy, f.Y, f.Bottom - 1);
@@ -73,8 +72,6 @@ namespace Chem.Tests
             }
         }
 
-        // The front wall's coordinate along one axis: the low or high edge when the door faces that
-        // way, else the middle.
         static int FrontEdge(int step, int low, int high)
         {
             if (step > 0) return high;
@@ -85,7 +82,6 @@ namespace Chem.Tests
         [Test]
         public void PlotsTheLandRefusesAreSkipped()
         {
-            // Water everywhere west of the well: nothing may stand there.
             var plan = VillageLayout.Lay(Spec(5), (x, y) => x >= 200);
             foreach (var b in plan.Buildings)
                 Assert.That(b.Footprint.X, Is.GreaterThanOrEqualTo(200), $"{b.Kind} at {b.Footprint}");
@@ -127,36 +123,15 @@ namespace Chem.Tests
         [Test]
         public void TheValleysVillagesRead()
         {
-            var specs = VillageLayout.Load(ChemistryTests.WorldDir());
+            var specs = VillageLayout.Load(LandFolders.WorldDir());
             Assert.That(specs, Is.Not.Empty);
             Assert.Throws<System.FormatException>(() => VillageLayout.FromJson("{\"villages\": [{\"name\": \"x\"}]}"));
         }
 
-        // Pinned: change it only on purpose (a layout change moves every village's walls).
         [Test]
         public void TheLayoutIsPinned()
         {
             Assert.That(VillageLayout.Lay(Spec(7), Anywhere).Digest().ToString("x8", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo("7b2c5f14"));
-        }
-
-        [Test]
-        public void BuildingsAreMadeOfTheMaterialsInVillagesJson()
-        {
-            // world/villages.json "materials": walls and roofs by kind, terrain ids in materials.json.
-            var specs = VillageLayout.Load(ChemistryTests.WorldDir());
-            var m = specs[0].Materials;
-            foreach (var material in m.Walls.Values.Concat(m.Roofs.Values))
-                Assert.That(ChemistryTests.R.Terrain.ContainsKey(material), $"{material} is a terrain");
-            var plan = VillageLayout.Lay(specs[0], Anywhere);
-            foreach (var b in plan.Buildings)
-            {
-                Assert.That(b.WallMaterial, Is.EqualTo(m.WallOf(b.Walls)));
-                Assert.That(b.RoofMaterial, Is.EqualTo(m.RoofOf(b.Cover)));
-                Assert.That(b.WallCell, Is.EqualTo(b.Walls == WallKind.Stone ? '#' : 'L'), "stone stands, timber and log burn");
-            }
-            Assert.That(plan.Buildings.Any(b => b.Walls == WallKind.Stone) && plan.Buildings.Any(b => b.Walls != WallKind.Stone));
-            Assert.Throws<System.FormatException>(() => VillageLayout.FromJson("{ 'materials': { 'walls': { 'timber': 'thatch' } }, 'villages': [] }"),
-                "a wall material must stand on a map");
         }
     }
 }

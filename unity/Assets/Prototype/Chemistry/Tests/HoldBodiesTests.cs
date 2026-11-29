@@ -12,24 +12,23 @@ namespace Chem.Tests
     {
         static readonly string[] Animals = { "blight-deer", "gloom-wolf", "barrow-bear", "storm-bison" };
 
-        // The plain kinds a wave sends, in the order they come out.
         static List<string> KindsOfWave(int wave, int seed = 7)
         {
             var w = Running(seed);
             Away(w);
-            w.Hold.Health = int.MaxValue / 2;
-            w.Hold.Wave = wave;
-            w.Hold.InWave = 0;
-            w.Hold.ToSpawn = World.HoldWaveSize(R.Sim.Hold, wave);
+            w.Hold().Health = int.MaxValue / 2;
+            w.Hold().Wave = wave;
+            w.Hold().InWave = 0;
+            w.Hold().ToSpawn = HoldSystem.WaveSize(R.Sim.Hold, wave);
             var seen = new HashSet<int>();
             var kinds = new List<string>();
-            for (int i = 0; i < MostTicks && w.Hold.ToSpawn > 0; i++)
+            for (int i = 0; i < MostTicks && w.Hold().ToSpawn > 0; i++)
             {
                 w.Step();
                 foreach (var r in w.Raiders)
                     if (seen.Add(r.Id)) kinds.Add(Rules.PlainKind(r.Kind));
             }
-            Assert.That(w.Hold.ToSpawn, Is.Zero, $"wave {wave} all out");
+            Assert.That(w.Hold().ToSpawn, Is.Zero, $"wave {wave} all out");
             return kinds;
         }
 
@@ -41,7 +40,7 @@ namespace Chem.Tests
             {
                 var raider = R.Entity(kind)?.Raider;
                 Assert.That(raider, Is.Not.Null, kind);
-                if (raider.Route == World.FlyRoute && raider.Body == null) continue; // drawn with wings of its own
+                if (raider.Route == World.FlyRoute && raider.Body == null) continue;
                 Assert.That(raider.Body, Is.Not.Null, $"{kind} has a body");
                 Assert.That(fauna[raider.Body], Is.Not.Null, $"{kind}'s body {raider.Body} is a fauna.json species");
                 Assert.That(raider.Size, Is.GreaterThan(0), kind);
@@ -67,7 +66,6 @@ namespace Chem.Tests
             Assert.That(bison.Raider.AttackEvery, Is.EqualTo(others.Max(e => e.Raider.AttackEvery)), "but seldom");
         }
 
-        // A kind more each wave, in the spawner's order, round and round: an animal by wave 2 and all four by wave 8.
         [Test]
         public void TheWavesMixTheAnimalsIn()
         {
@@ -86,27 +84,25 @@ namespace Chem.Tests
         {
             var w = Running();
             Away(w);
-            w.Hold.ToSpawn = 0;
-            int full = w.Hold.Health;
-            var (hx, hy) = w.HoldSite.Heart;
+            w.Hold().ToSpawn = 0;
+            int full = w.Hold().Health;
+            var (hx, hy) = w.HoldSite().Heart;
             Assert.That(w.SpawnRaider(kind, hx + 1, hy, 4000), Is.Not.Null);
-            Until(w, () => w.Hold.Health < full, $"the {kind} strikes the keep");
+            Until(w, () => w.Hold().Health < full, $"the {kind} strikes the keep");
         }
 
-        // The mixed waves on the valley's own rows, pinned: the kinds, their stats and their spawns are core state (D4). Moved for
-        // hold-east-path: the wave comes from two spawners now, by two roads.
         [Test]
         public void AMixedWaveHashesAsItDid()
         {
             var w = Running();
             Away(w);
-            w.Hold.Health = int.MaxValue / 2;
-            w.Hold.Wave = 8;
-            w.Hold.InWave = 0;
-            w.Hold.ToSpawn = World.HoldWaveSize(R.Sim.Hold, 8);
+            w.Hold().Health = int.MaxValue / 2;
+            w.Hold().Wave = 8;
+            w.Hold().InWave = 0;
+            w.Hold().ToSpawn = HoldSystem.WaveSize(R.Sim.Hold, 8);
             Ticks(w, 600);
             Assert.That(w.Raiders.Select(r => Rules.PlainKind(r.Kind)).Distinct().Count(), Is.GreaterThanOrEqualTo(6), "a mixed wave is out");
-            Assert.That(w.CastHash(), Is.EqualTo("36029f4d"));
+            Assert.That(w.CastHash(), Is.EqualTo("93a45699"));
         }
     }
 }

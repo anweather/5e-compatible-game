@@ -23,8 +23,16 @@ function scratch(devFiles = {}) {
   g(dir, "clone", "-q", "origin.git", "repo");
   const repo = join(dir, "repo");
   const put = (f, text) => { mkdirSync(join(repo, f, ".."), { recursive: true }); writeFileSync(join(repo, f), text); };
-  for (const f of ["land.sh", "queue.mjs", "bridge.sh"]) { mkdirSync(join(repo, "tools/workers"), { recursive: true }); copyFileSync(join(tools, f), join(repo, "tools/workers", f)); }
-  put("tools/workers/gates.sh", '#!/usr/bin/env bash\n[[ -z "${LAND_TEST_FAIL:-}" ]] || { echo "  FAILED  core tests"; exit 1; }\necho "  ok  core tests"\n');
+  for (const f of ["land.sh", "queue.mjs", "bridge.sh", "modules.mjs"]) { mkdirSync(join(repo, "tools/workers"), { recursive: true }); copyFileSync(join(tools, f), join(repo, "tools/workers", f)); }
+  put("tools/workers/gates.sh", `#!/usr/bin/env bash
+[[ -z "\${LAND_TEST_RUNS:-}" ]] || echo run >> "$LAND_TEST_RUNS"
+if [[ -n "\${LAND_TEST_DEV_MOVES:-}" && ! -e "$LAND_TEST_RUNS.moved" ]]; then
+  touch "$LAND_TEST_RUNS.moved"
+  ( c="$(mktemp -d)/c"; git clone -q -b dev "${join(dir, "origin.git")}" "$c" && cd "$c" && mkdir -p "$(dirname "$LAND_TEST_DEV_MOVES")" && echo moved > "$LAND_TEST_DEV_MOVES" && git add -A && git commit -qm "dev moved" && git push -q origin HEAD:dev ) >&2
+fi
+[[ -z "\${LAND_TEST_FAIL:-}" ]] || { echo "  FAILED  core tests"; exit 1; }
+echo "  ok  core tests"
+`);
   put("tools/workers/commit-cost.mjs", "");
   put("README.md", "x\n");
   for (const [f, text] of Object.entries(devFiles)) put(f, text);
@@ -104,6 +112,64 @@ test("Unity C# lands with --compiled where there's Unity", () => {
   } finally { s.done(); }
 });
 
+test("engine-free C# under unity/ lands without --compiled: the gates' dotnet build compiles it", () => {
+  const s = scratch();
+  try {
+    s.commit({ "unity/Assets/Prototype/Chemistry/Tests/ATests.cs": "class ATests {}\n", "unity/Assets/Prototype/Chemistry/Mcp/B.cs": "class B {}\n" });
+    const { code, out } = s.land();
+    assert.equal(code, 0, out);
+    assert.ok(s.devHas("unity/Assets/Prototype/Chemistry/Tests/ATests.cs"));
+    assert.ok(s.devHas("unity/Assets/Prototype/Chemistry/Mcp/B.cs"));
+    assert.deepEqual(s.outbox(), []);
+  } finally { s.done(); }
+});
+
+test("Scripts/ C#, or a subfolder dotnet doesn't link, still needs a Unity compile", () => {
+  for (const f of ["unity/Assets/Prototype/Scripts/A.cs", "unity/Assets/Prototype/Chemistry/Tests/Deeper/A.cs"]) {
+    const s = scratch();
+    try {
+      s.commit({ [f]: "class A {}\n" });
+      const { code, out } = s.land();
+      refused(s, out, code, "the PC");
+      assert.match(out, new RegExp(f));
+      assert.ok(!s.devHas(f));
+    } finally { s.done(); }
+  }
+});
+
+test("a change mixing engine-free C# with Scripts/ C# is refused, naming only the Scripts/ file", () => {
+  const s = scratch();
+  try {
+    s.commit({ "unity/Assets/Prototype/Chemistry/Tests/ATests.cs": "class ATests {}\n", "unity/Assets/Prototype/Scripts/A.cs": "class A {}\n" });
+    const { code, out } = s.land();
+    refused(s, out, code, "the PC");
+    assert.match(out, /Scripts\/A\.cs/);
+    assert.doesNotMatch(out, /ATests\.cs/);
+    assert.ok(!s.devHas("unity/Assets/Prototype/Chemistry/Tests/ATests.cs"));
+  } finally { s.done(); }
+});
+
+test("the coordinator's auto landing draws the same line", () => {
+  const s = scratch();
+  try {
+    s.commit({ "unity/Assets/Prototype/Chemistry/Tests/ATests.cs": "class ATests {}\n", "unity/Assets/Prototype/Scripts/A.cs": "class A {}\n" });
+    s.g(s.repo, "push", "-q", "origin", "HEAD:feat");
+    s.g(s.repo, "switch", "-q", "-C", "coordinator", "origin/dev");
+    const auto = () => spawnSync("bash", ["tools/workers/land.sh", "auto", "feat"], { cwd: s.repo, env: { ...process.env, ...ident, HOME: join(s.dir, "home") }, encoding: "utf8", input: "Merge feat\n" });
+    let r = auto();
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /STOP: the branch changes Unity C#[^]*Scripts\/A\.cs/);
+    assert.doesNotMatch(r.stdout, /ATests\.cs/);
+    s.g(s.repo, "switch", "-q", "feat");
+    s.commit({}, ["unity/Assets/Prototype/Scripts/A.cs"]);
+    s.g(s.repo, "push", "-q", "origin", "HEAD:feat");
+    s.g(s.repo, "switch", "-q", "-C", "coordinator", "origin/dev");
+    r = auto();
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /Landed feat on dev/);
+  } finally { s.done(); }
+});
+
 test("a failing gate is refused and dev is untouched", () => {
   const s = scratch();
   try {
@@ -140,4 +206,49 @@ test("uncommitted changes, or being on dev, are refused before anything is pushe
     assert.equal(code, 1);
     assert.match(out, /STOP: the checkout is on dev/);
   } finally { s.done(); }
+});
+
+const MAP = {
+  "core/Chem.Tests.props": '<Project><PropertyGroup><ChemTests>$(MSBuildThisFileDirectory)../t/</ChemTests></PropertyGroup><ItemGroup><ChemTestsA Include="$(ChemTests)A*.cs" /></ItemGroup></Project>\n',
+  "core/A.Tests/A.Tests.csproj": '<Project><ItemGroup><Compile Include="*.cs" /></ItemGroup></Project>\n',
+  "core/B.Tests/B.Tests.csproj": '<Project><ItemGroup><Compile Include="*.cs" /></ItemGroup></Project>\n',
+  "tools/workers/modules.json": JSON.stringify({ modules: [
+    { name: "a", paths: ["a/**"], projects: ["A.Tests"] },
+    { name: "b", paths: ["b/**"], projects: ["B.Tests"] },
+    { name: "a-tests", props: "ChemTestsA", projects: ["A.Tests"] },
+    { name: "docs", paths: ["docs/**"] },
+  ] }) + "\n",
+};
+
+function movingDev(ours, theirs) {
+  const s = scratch(MAP);
+  try {
+    s.commit({ [ours]: "ours\n" });
+    const runs = join(s.dir, "runs");
+    const { code, out } = s.land([], { LAND_TEST_RUNS: runs, LAND_TEST_DEV_MOVES: theirs });
+    assert.equal(code, 0, out);
+    assert.match(out, /Landed feat on dev/);
+    s.g(s.repo, "fetch", "-q");
+    assert.ok(s.devHas(ours) && s.devHas(theirs), "dev has both");
+    return { out, runs: readFileSync(runs, "utf8").trim().split("\n").length };
+  } finally { s.done(); }
+}
+
+test("dev moving during the gates, apart from this landing's modules, pushes without running them again", () => {
+  const { out, runs } = movingDev("a/x.txt", "b/y.txt");
+  assert.equal(runs, 1, out);
+  assert.match(out, /no gates rerun: .*share no tested module/);
+});
+
+test("two docs changes don't rerun the gates for each other", () => assert.equal(movingDev("docs/a.md", "docs/b.md").runs, 1));
+
+test("dev moving into a module this landing tested runs the gates again", () => {
+  const { out, runs } = movingDev("a/x.txt", "t/AThingTests.cs");
+  assert.equal(runs, 2, out);
+  assert.match(out, /gates again: .*A\.Tests/);
+});
+
+test("dev moving with a path in no module, or under a landing that ran everything, runs the gates again", () => {
+  assert.equal(movingDev("a/x.txt", "elsewhere/q.txt").runs, 2);
+  assert.equal(movingDev("elsewhere/q.txt", "b/y.txt").runs, 2);
 });

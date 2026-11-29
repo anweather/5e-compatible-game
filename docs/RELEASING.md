@@ -18,7 +18,7 @@ one top-level folder with:
 - `README.txt`: running it, SmartScreen, controls, playing together, where
   `Player.log` is, the alpha caveat (template: `unity/ReleaseReadme.txt`);
 - `CREDITS.txt`: the SRD 5.2.1 CC-BY-4.0 attribution, the Unity packs, "Made
-  with Unity", the CC0 dragon (text: `Scripts/Credits.cs`, also shown in Esc → Game → About and credits).
+  with Unity", the CC0 dragon (text: `Scripts/Plans/Credits.cs`, also shown in Esc → Game → About and credits).
 
 The build carries `StreamingAssets/build.json` (version, commit, date). The
 game logs "Spell Chemistry Valley alpha X.Y.Z (abc1234), built ..." at
@@ -157,7 +157,7 @@ $U -batchmode -nographics -quit -projectPath unity -buildTarget Win64 \
 A player makes each graphics pipeline state the first time something is drawn
 with it, and that can stall a frame for seconds (a first Hasten Time took
 2.6 s on the Mac, F-0002). `PsoWarmUp` makes the known states before the first
-frame from `Scripts/Perf/Resources/Pso<API>.graphicsstate` (`PsoMetal` from
+frame from `Scripts/Shell/Perf/Resources/Pso<API>.graphicsstate` (`PsoMetal` from
 the Mac, `PsoDirect3D12` from the PC), about 0.1 s for 200 states.
 
 **Record them again** when shaders, materials or effects change (new spells,

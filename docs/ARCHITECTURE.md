@@ -12,8 +12,8 @@ Five layers. Each one only knows about the layers above it in this list.
 |---|---|---|---|---|
 | 1 | **Rules data** | `rules/*.json` (repo root) | What exists and how it reacts: materials, reactions, spells, sim numbers. (The frozen web sandbox has its own copy, `sandbox/rules-frozen/`.) Next to it, `world/things.json`: where the props and items stand, per chunk | No (it's data) |
 | 2 | **Chem core** | `packages/com.anweather.chemistry-core/Runtime/` (namespace `Chem`; called `Chemistry/` below) | Loads the rules and runs the world: a grid of cells, one tick at a time. Same results on every machine | **No**, the compiler forbids it |
-| 3 | **View** (presentation) | `Scripts/` | Draws the world, reads input, plays the show (gestures, projectiles, particles), moves the wizard | Yes |
-| 4 | **Networking** | `Scripts/Net/` | Lets friends share one world: sends cast intents, not cells | Yes |
+| 3 | **View** (presentation) | `Scripts/`: nine assemblies by layer, `Kit/` up to `Shell/` (see the table below) | Draws the world, reads input, plays the show (gestures, projectiles, particles), moves the wizard | Yes |
+| 4 | **Networking** | `Scripts/Net/` (asmdef `Prototype.Net`), with each thing's network half in its layer's `Online/` (`Scripts/World/Online/`, `Scripts/Player/Online/`, `Scripts/Modes/Online/`) | Lets friends share one world: sends cast intents, not cells | Yes |
 | 5 | **Editor tooling** | `Scripts/Editor/` | Builds the scenes, records demos, makes player builds, restores Asset Store packs. Never runs in the game | Yes (Editor only) |
 
 ```
@@ -28,11 +28,12 @@ Everything a designer might tune lives in JSON: a spell is an element, a
 shape and a power; a reaction is "when *fire* reaches a cell where
 *frozen* is true, *melt*". See `rules/README.md`. The Unity code never
 hard-codes what a spell *does*. It only refers to rules by id, and those
-ids are listed once in `Scripts/RuleIds.cs` (`SpellIds.FireBolt`, ...).
+ids are listed once in `Scripts/Plans/RuleIds.cs` (`SpellIds.FireBolt`, ...).
 
 ### 2. Chem core (`Chemistry/`)
 The core is the Unity package `com.anweather.chemistry-core` (`packages/` at the repo root), which the game uses by
-local path from `unity/Packages/manifest.json`; its sources are in `Runtime/`. `unity/Assets/Prototype/Chemistry/`
+local path from `unity/Packages/manifest.json`; its sources are in `Runtime/`, the land's (hills, ChunkGen, world
+plans, themes, map files) in `Runtime/Land/`, its own assembly `Chem.Land` below the rest. `unity/Assets/Prototype/Chemistry/`
 keeps what stays in the game: `Mcp/` (the Chemistry.Mcp assembly) and `Tests/`.
 - `RuleTables.cs` reads the JSON into typed tables.
 - **Where the game's folders are** is `GameFolders.cs`, and nowhere else:
@@ -82,6 +83,30 @@ keeps what stays in the game: `Mcp/` (the Chemistry.Mcp assembly) and `Tests/`.
   explode or spill, a cell and an entity or item id), applied by
   `world.ApplyEffect`: what a physics prop hands the chemistry, solo at once
   and online stamped into a tick batch like a cast.
+- **The game modes are systems** (D9, `docs/design/architecture-review.md` step 9), each a class over the world's
+  data. One the world owns and runs itself, since the chemistry reaches it: `RaiderSystem` (the raiders, their
+  elements, hurts, shoves and upkeep). Spell golf is a mini-game, `GolfMode` in its own assembly (`Chem.Play.Golf`,
+  D22, `docs/design/minigames.md`), and the Dragon is a mode in its own (`DragonMode`, `Chem.Play.Dragon`: its flight;
+  what a pass puts back, the starting state, the audit, a chunk's reset and the late stage it runs in stay in
+  `World.Dragon.cs`). Four are **`Chem.Play`**, their own assembly above the core (`Runtime/Play/`, its asmdef;
+  `core/Chem.Play`), which the core doesn't reference: `DefenseSystem` (the defense field's waves, on the cost field in
+  `WayField`, which the Hold's ways share), `HoldSystem` (the Hold's runs), `ProgressSystem` (the points between them)
+  and `CourseSystem` (the Gauntlet's runs).
+  Since modes-out (D22) their state is theirs too, as golf's is `GolfMode`'s: `PlayModes`, a `WorldMode`, owns the
+  systems (with `ProgressSystem`, each wizard's points between runs) and their state, its save and text, in its slot
+  (the data types in `Play/HoldRun.cs`, `DefenseState.cs`, `CourseRun.cs`). The world calls its modes (`World.Play.cs`, the seam) where it always ran them:
+  the tick after the raiders (the defense field, then the Hold), a combo's Moment, `world.ApplyDefense` and
+  `world.ApplyCourse`, a spell zone against a cast, the stands a mode reads, and what a run holds for a wizard's hands
+  (what's held back and open, points brought, the kit, an attuning barred, the upgrades picked). The rows they read
+  (`Hold.cs`, `Defense.cs`, `Course.cs`) stay in the core. A world gets them once from `PlayModes.Install(world)` (the
+  view's `ChemGrid`, `Hold.Runner`, `Playtest.Text`, the tests that play a mode), and a joiner's world takes them from
+  the one it replaces (`world.InstallModesOf`, in `LockstepWorld.Load` and `ChemGrid.LoadSnapshot`). A world without
+  them is the chemistry alone: no Hold, defense field, course or points. Outside the core, `world.Play()` is a world's
+  `PlayModes` (`.Hold`, `.Defense`, `.Course`, `.Progress`), and the reads are extension methods there (`WorldPlay`:
+  `Hold()`, `HoldSite()`, `HoldRunning()`, `Defense()`, `PointsOf`, `UnlocksOf`, `TowerOf`, `RunOf`, `HoldWarning()`,
+  `HoldNext`, `PathCostAt`, `CourseRespawn`...); the raiders' (`world.Raiders`, `RaiderAt`...) are the world's
+  (`World.Raiders.cs`), and the dragon's are `WorldDragon` extensions (`world.Dragon()`, `DragonFlights()`,
+  `CaughtByBreath`...).
 - `Items.cs` reads `rules/items.json`, things to carry (glowing balls, a
   bullseye lantern, a spyglass, sending stones, a Dancing Lights mote): their
   light in SRD feet, their use, and when one breaks (`ItemDef.BreaksAt`).
@@ -161,13 +186,13 @@ in `Chemistry/Tests/` pin its results; they move only on purpose. CI builds and 
 | The grid's view | `ChemGrid.cs` (ticks the world, map legend, coordinates, log), `ChemGrid.Rules.cs` (the rules in force; puts a switch in force between ticks and raises `RulesChanged`), `ChemGrid.Visuals.cs` (per-cell redraw: dressing, blocker, water, covers), `ChemGrid.Effects.cs` (fire, gas, charge; flames jittered by a cell hash so a burning front isn't a row), `ChemGrid.Shaping.cs` (earth shaping: reshaped ground eases to its new height with a puff of dust, carrying what stands on it), `CellDressing.cs` (what stands on a cell: brambles, a charred stump, rubble, a stone block; seeded per cell so nothing repeats), `CellDressing.Built.cs` (a bridge's plank deck on two beams, a riveted iron or bronze plate shifted and turned off the grid, a raised wall's grey crags), `CellBlockers.cs` (pooled invisible boxes on blocking cells: trees, brambles, stone, raised walls), `CellWaterMesh.cs` (one surface over the wet cells, and one for ice with a collider; never above the land around it), `CellSlickMesh.cs` (oil and grease as one glossy film, level over a pit's lip and shed on steep ground), `ContourSurface.cs` (the mesh both draw: a `CellContour` outline with heights, vertex colours fading the edge, world UVs), `MaterialCache.cs`, `FireLightPool.cs` |
 | The ground | The valley's 9×9 chunk terrains are the ground for every cell, the old yard included. `ValleyGround.cs` keeps runtime copies of the chunks the cells reach and draws the cells on them: heights from `CellHeightfield` (baked base plus each cell's offset, eased) and paint from `CellPaint` (one texel block per cell, detail grass cleared off bare ground). `ValleyChemistry.cs` routes cell changes to it and does the rest on the terrain: burnt trees (the yard's trees are terrain trees too), scorched grass, the cabin burning down, the lake (pits under the lake's surface) |
 | The wizard | `PlayerControls.cs` (input bindings), `SpellCaster.cs` (aim and cast the selected spell), `SpellRadialHud.cs` (the spell radial, a pad's F2 layout only: hold LB, element then spell; Tab opens the spell list, `SpellListMenu.cs`; the model is `Chemistry/SpellRadial.cs`), `CastPose.cs` and `CastGestures.cs` (the casting gestures: a meteor pulled down, a fireball thrown, earth raised or pressed, a shove, a thrust, a reach; IK keys over time, a held wind-up while charging, the spell released at the gesture's release), `SurfaceEffects.cs` (skid on ice, wade in water, climb one step), `Knockback.cs` (shoved by blasts), `Shapeshift.cs` (+ `.Body`, `.Draw`: the spell, an animal's shape with its speeds and size, drawn on every machine with `CreatureDrawer`, the form synced by `NetWizard`), `CameraZoom.cs`, `WizardRig.cs` (names of the Starter Assets parts) |
-| The Dragon | `DragonView.cs` (its model, flight, sounds), `DragonFlight.cs` (the pose, a sum on the core's flight), `DragonBreath.cs` (the wall of fire and the stream from the mouth, GPU), `DragonShadow.cs`; `SkyLight` and `CloudSky` darken with it; `ChemGrid.ChunkFreshened` tells the view a chunk is back |
+| The Dragon | `DragonView.cs` (its model, flight, sounds), `Plans/DragonFlight.cs` (the pose, a sum on the core's flight), `DragonBreath.cs` (the wall of fire and the stream from the mouth, GPU), `DragonShadow.cs`; `SkyLight` and `CloudSky` darken with it; `ChemGrid.ChunkFreshened` tells the view a chunk is back |
 | Physics props | `ThingSpawner.cs` (spawns the props and items of `world/things.json` per chunk from one prefab per kind, at rest on their cells; online the host spawns them as NetworkObjects and clients adopt them by stable id; `SpawnChunk` / `UnloadChunk`), `PhysicsProp.cs` (a crate, barrel or boulder: reads its cell, floats, burns, explodes; online a client's copy is a puppet of the host's), `Forces.cs` (radial and line shoves, optionally only what this machine owns), `SpellForces.cs` (Thunderwave, Gust of Wind, Levitate; solo when a cast lands, online when its tick batch runs), `ChemEffects.cs` (the one door from physics into the chemistry: applied solo, stamped by the host online) |
 | Things to carry | `Carryable.cs` (an item from `rules/items.json`; a `PhysicsProp` on the ground, kinematic in hand; adds the behaviours its row asks for), `ItemHolder.cs` (the wizard's hand: pick up, drop, throw, use, the hint by the crosshair; online every wizard has one, and pick-up and letting go are granted by the host), `ItemUse.cs` (base of the behaviours), `ItemLight.cs`, `Fragile.cs` (smash and spill through `ChemEffects`), `Spyglass.cs`, `SendingStone.cs` with `PingMarker.cs`, `DancingLights.cs`, `Aiming.cs` (the crosshair ray, shared with `SpellCaster`), `MageHand.cs` (the spell: fetches a light item from 30 ft into the hand, or sets the held one down there, through `ItemHolder.PickUpFromAfar` and `SetDownAt`; online the host grants up to `NetItem`'s `MaxGrantReach`) |
 | The show of a spell | `SpellVisuals.cs` (one show per effect family, built from `rules/looks.json`; the spell's `look` picks it from the rules in force), `SpellProjectile.cs` |
 | HUD | `EventLog.cs` (help, the spell chip, "what happened" log), `PauseMenu.cs` (Esc / Start: Resume, Play together, Mods, Credits, Quit; other code adds sections with `PauseMenu.AddSection` and sub-pages with `AddPage`; buttons drawn with `PauseMenu.Button` get controller focus through `MenuNavigator`, `MenuControls` and `MenuActivator`), `ModsPanel.cs` (the menu's Mods page; M opens it), `CodePicker.cs` (join code by controller) |
 | Live rules | `RuleSwitcher.cs` (decides what to switch to and sends it: queued solo, stamped by the host online, asked of the host by a client), `RulesWatcher.cs` (Editor and dev builds: reloads saved `rules/` files, debounced, on the main thread). `ChemGrid` adds both at runtime, so scenes need no rebuild |
-| Demos and probes | `DemoDirector.cs`, `WizardPuppet.cs`, `Showcase.cs`, `FlythroughCamera.cs`, `FpsProbe.cs` |
+| Demos and probes | `DemoDirector.cs`, `WizardPuppet.cs`, `Showcase.cs`, `FlythroughCamera.cs`, `FpsProbe.cs` (the player build's `-fps-probe`); the Play-mode probe scenarios are in `Probes/` (`Prototype.Probes`, `docs/FAST_LOOP.md`) |
 | Sound | `GameSounds.cs` (which clip a spell makes when cast and where it lands, a break or a blast; one-shot and looping 3D sources), `ProceduralSounds.cs` (the clips, made in code: no recordings yet). Fires crackle from the `FireLightPool` lights |
 | Small shared helpers | `UrpMaterials.cs`, `Primitives.cs`, `ProceduralTextures.cs`, `ScrollingTexture.cs`, `Flicker.cs` |
 
@@ -188,7 +213,7 @@ the lake level for lake cells) are the one height function. Height is cell
 state, hashed in `CellHash`, so online it arrives through lockstep like
 everything else.
 
-### 4. Networking (`Scripts/Net/`)
+### 4. Networking (`Scripts/Net/`, the `Prototype.Net` assembly, and the layers' `Online/` folders)
 `NetChem.cs` is **lockstep**: the host owns the clock and broadcasts, every
 tick, the casts due on that tick (with the caster's position), the effects
 its physics props had on cells (`EffectIntent`: a barrel's blast, a
@@ -258,6 +283,7 @@ makes macOS/Windows builds, `AssetPacks/` restores the Asset Store packs.
 | **Rules as data + interpreter** | Behaviour is a table in JSON; one small engine reads the table | `rules/reactions.json` + `World.React.cs` |
 | **Command / intent** | A cast is a small message, `(spell, x, y, direction)`, not a change to the world. Solo it is applied when the projectile lands; online it is queued, stamped with a tick and applied everywhere at once. A rule switch travels the same way | `SpellCaster.Cast`, `NetChem.CastIntent`, `TickBatch` |
 | **One known instance** | The grid in play registers itself when it wakes and lets go when destroyed, so the view reaches it without searching the scene; most callers see only its world, rules and effect door | `ChemGrid.Current` (`ChemGrid.Current.cs`). Editor code and EditMode tests, where no Awake runs, still find a grid in an opened scene |
+| **Registry** | A type keeps its live instances (joined in Awake, left in OnDestroy) so the view and the probes ask it, never the scene; what it hands out is what a scene search would. Where callers ask what's near a place it's keyed by chunk (J-086) | `Registry.cs`: `ValleyFauna.InPlay`, `ThingSpawner.InPlay`, `PhysicsProp.All` / `PhysicsProp.Near`, `SpellCaster.All`, `Carryable.All`, ... (`RegistryTests`); `Seat.All` keeps its own list |
 | **Immutable value + observer** | The rules in force are a value replaced whole at a tick boundary; props and items listen for `ChemGrid.RulesChanged` and re-read their rows | `RuleSet`, `ChemGrid.Rules.cs`, `PhysicsProp.ReadRules` |
 | **Lockstep simulation** | Share the inputs, not the results; a deterministic world does the rest | `NetChem.cs`, seeded RNG in `World` |
 | **Dirty checking** | Each cell keeps a fingerprint of what's drawn and is only redrawn when it changes | `ChemGrid.View`, `ChemGrid.Key` |
@@ -282,10 +308,21 @@ Who may use whom. Breaking one of these is a design bug even if it compiles.
    log.
 3. **Networking may use the view** (`NetChem` drives `ChemGrid`,
    `NetWizard` switches on `SpellCaster`). The view knows networking only
-   as a door it hands a request to when online: `SpellCaster` and
-   `ChemEffects` to `NetChem`, `PhysicsProp` and `Carryable` (and the item
-   behaviours) to their `NetProp` / `NetItem`, `Knockback` to `NetWizard`.
-   Solo none of them is used.
+   as a door it hands a request to when online. The grid's peers are one
+   port, `IPeers` (`Peers.Of(grid)`: solo, host or client, this peer's
+   names, caught up, the intents to send), whose adapters are `SoloPeers`
+   and `NetChem`: `SpellCaster`, `RuleSwitcher`, `ItemHolder`,
+   `ChemEffects`, `DefenseField`, `WizardStrike` and the `ChemGrid` partials
+   ask it, never `NetChem`, and so do `OnlineReset`'s doors (the dragon and
+   the reset) and the things' network halves. Those halves are the game's,
+   in their layers' `Online/` folders (the network part of their prefabs): `PhysicsProp`
+   and `Carryable` (and the item behaviours) hand theirs to `NetProp` /
+   `NetItem`, `Knockback` and the wizard's parts to `NetWizard`, `BallCourt`
+   to `NetCourt`. Solo none of them is used. The session itself (`NetChem`,
+   `NgoLockstepTransport`, `NetSession`, `NetCommandLine`, `NetTag`,
+   `NetDemo`, `ResetCountdown`) is `Scripts/Net/`, the `Prototype.Net`
+   assembly, which the game doesn't reference: a view-to-Net reference is
+   a compile error.
 4. **Editor code may use everything; nothing may use editor code.**
 5. **Asset Store packs are optional.** Runtime code reaches them by name
    or through prefab references set by a builder, and every missing
@@ -300,18 +337,35 @@ why in an ADR first. A table lags the code, so the `.asmdef` and `.csproj` files
 
 | Project or folder | May reference | Never |
 |---|---|---|
-| `Chemistry/` (the package's `Runtime/`, asmdef `Chemistry`, `noEngineReferences`) | .NET, Newtonsoft.Json, `Prototype.Analyzers` | `UnityEngine`, `Scripts/`, `Chemistry/Mcp/`, anything under `core/` |
-| `Chemistry/Mcp/` (`unity/Assets/Prototype/Chemistry/Mcp/`, asmdef `Chemistry.Mcp`, `noEngineReferences`; sees the core's internals) | `Chemistry/`, .NET, Newtonsoft.Json | `UnityEngine`, `Scripts/`, anything under `core/` |
-| `Scripts/Playtest/Logic/` (compiled into `Game.Core` too) | `Chemistry/`, .NET | `UnityEngine`, the rest of `Scripts/` |
-| `Scripts/` (the view) | `Chemistry/`, Unity, the packs by name (rule 5) | editor code; the core never references it back |
-| `Scripts/Net/` | `Scripts/`, `Chemistry/` | the view uses it only as the door of rule 3 |
-| `Scripts/Editor/` | everything | nothing references it |
-| `Chemistry/Tests/` (`unity/Assets/Prototype/Chemistry/Tests/`, asmdef `Chemistry.Tests`, Editor only) | `Chemistry/`, `Chemistry/Mcp/`, NUnit | `Scripts/`, anything under `core/` (Unity compiles it too) |
-| `core/Game.Core` | links `Chemistry/*.cs`, `Chemistry/Mcp/`, `Scripts/Playtest/Logic/` | any other `core/` project |
-| `core/Rules.Mcp`, `Playtest.Runner`, `Playtest.Text`, `Hold.Runner` | `Game.Core` | each other, any test project |
+| `Chem.Land` (the package's `Runtime/Land/`, asmdef `Chem.Land`, `noEngineReferences`; hills, ChunkGen, world plans, themes, biomes, map files, `GeneratedMap`; `docs/design/chem-land-split.md`) | .NET, Newtonsoft.Json, `Prototype.Analyzers` | `Chemistry/` (no `World`, `Cell` or `Rules`), `UnityEngine`, `Scripts/`, anything under `core/` |
+| `Chemistry/` (the package's `Runtime/` but `Land/`, `Play/` and `Golf/`, asmdef `Chemistry`, `noEngineReferences`; sees `Chem.Land`'s internals) | `Chem.Land`, .NET, Newtonsoft.Json, `Prototype.Analyzers` | `Chem.Play`, `Chem.Play.Golf` (it calls the modes through `WorldMode`), `UnityEngine`, `Scripts/`, `Chemistry/Mcp/`, anything under `core/` |
+| `Chem.Play` (the package's `Runtime/Play/`, asmdef `Chem.Play`, `noEngineReferences`; the defense field, the Hold, the course; sees the core's and the land's internals) | `Chemistry/`, `Chem.Land`, .NET, Newtonsoft.Json, `Prototype.Analyzers` | `UnityEngine`, `Scripts/`, `Chemistry/Mcp/`, anything under `core/` |
+| `Chem.Play.Golf` (the package's `Runtime/Golf/`, asmdef `Chem.Play.Golf`, `noEngineReferences`; spell golf, a mini-game, D22; the core's public members only) | `Chemistry/`, `Chem.Land`, .NET, Newtonsoft.Json, `Prototype.Analyzers` | `Chem.Play`, `UnityEngine`, `Scripts/`, `Chemistry/Mcp/`, anything under `core/` |
+| `Chemistry/Mcp/` (`unity/Assets/Prototype/Chemistry/Mcp/`, asmdef `Chemistry.Mcp`, `noEngineReferences`; sees the core's and the land's internals) | `Chemistry/`, `Chem.Land`, .NET, Newtonsoft.Json | `UnityEngine`, `Scripts/`, anything under `core/` |
+| `Scripts/Shell/Playtest/Logic/` (compiled into `Game.Core` too) | `Chemistry/`, .NET | `UnityEngine`, the rest of `Scripts/` |
+| `Scripts/Plans/` (the view's plans: budgets, tables, menu logic, mesh arrays with no `Mesh`; asmdef `Prototype.Plans`, in player builds; `docs/design/architecture-review.md` step 6) | `Chemistry/`, `Chem.Land`, `UnityEngine`'s maths only (`Vector2`/`3`, `Mathf`, `Color`, `Debug.Log`: what `core/UnityMath` stands in for) | `Scripts/` (no game type), MonoBehaviours, scenes and assets |
+| `Scripts/Plans/Tests/` (asmdef `Prototype.Plans.Tests`, Editor only) | `Scripts/Plans/`, `Chemistry/`, `Chem.Land`, NUnit | `Scripts/`, anything under `core/` (`core/Prototype.Plans.Tests` compiles it too) |
+| `ThirdParty/Punchy` (asmdef `Prototype.Punchy`) | `Scripts/Plans/`, `Chemistry/`, Unity | any game layer |
+| `Scripts/<Layer>/` (the view, one asmdef per layer, bottom up; `docs/design/architecture-review.md` step 10): `Kit/` (`Prototype.Kit`: materials, meshes, sounds, HUD drawing, input, the menu frame, `Registry`, the event log, leaf fx), `World/` (`ChemGrid`, cells, dressing, effects, peers, props, things, the faces the layers above fill in), `Land/` (terrain, far ring, ocean, water, sky, weather), `Village/` (valley chemistry, houses, rows, trees), `Player/` (the wizard, casting, spells, items, the HUD host), `Fauna/` (the animals and folk), `Modes/` (the Hold, defense, dragon, golf, courts, progress), `Chat/` (Claude, the rules MCP, speech), `Shell/` (menus, perf stages with `Perf/`, the playtest bot with `Playtest/`, showcases, updates). A thing's network half is in its layer's `Online/` | the layers below it (`Player` not `Village`), Punchy, `Scripts/Plans/`, `Chemistry/`, Unity, Netcode, the packs by name (rule 5) | a layer above it, `Scripts/Net/` (the peers only through `IPeers`), editor code; the core never references it back |
+| `Scripts/Net/` (the session: asmdef `Prototype.Net`, in player builds) | the game's layers, `Scripts/Plans/`, `Chemistry/`, Netcode, the transport and services | nothing in the game references it; the Editor tools, the probes and the tests may |
+| `Scripts/Editor/` (with `Shell/Perf/Editor/` and `Punchy/Terrain/Editor/`: asmdef `Prototype.Game.Editor`, Editor only) | everything but the probes | nothing references it but its tests and the probes' CLI |
+| `Scripts/Editor/Tests/`, `Scripts/Shell/Playtest/Editor/` (asmdef `Prototype.Game.Tests`, Editor only; sees `Prototype.Game.Editor`'s internals) | everything but the probes, NUnit | nothing references it |
+| `Scripts/Probes/` (the Play-mode probe scenarios: asmdef `Prototype.Probes`, in player builds too) | the game's layers, `Scripts/Net/`, `Chemistry/`, Unity | the game never references it back |
+| `Scripts/Probes/Editor/` (the probe CLI: asmdef `Prototype.Probes.Editor`, Editor only; sees `Prototype.Game.Editor`'s internals) and `Probes/Editor/Tests/` (`Prototype.Probes.Tests`) | everything | nothing references them |
+| `Chemistry/Tests/` (`unity/Assets/Prototype/Chemistry/Tests/`, asmdef `Chemistry.Tests`, Editor only) | `Chemistry/`, `Chem.Land`, `Chem.Play`, `Chem.Play.Golf`, `Chemistry/Mcp/`, NUnit | `Scripts/`, anything under `core/` (Unity compiles it too) |
+| `core/Chem.Land` | links `Runtime/Land/*.cs` (netstandard2.1) | any other `core/` project |
+| `core/Game.Core` | links `Chemistry/*.cs` (not `Land/` or `Play/`), `Chemistry/Mcp/`, `Scripts/Shell/Playtest/Logic/`; references `Chem.Land` | any other `core/` project |
+| `core/Chem.Play` | links `Runtime/Play/*.cs` (the game modes, step 9); references `Game.Core` | any other `core/` project |
+| `core/Chem.Play.Golf` | links `Runtime/Golf/*.cs` (golf, D22); references `Game.Core` | any other `core/` project |
+| `core/Chem.Lockstep.Kit` | links `Chemistry/Tests/LockstepKit.cs` (the late-join harness, a library); references `Chem.Shared.Tests` | the tools |
+| `core/Rules.Mcp`, `Playtest.Runner`, `Playtest.Text`, `Hold.Runner` | `Game.Core` (`Playtest.Text` and `Hold.Runner` also `Chem.Play`: their worlds play the modes; `Playtest.Text` and `Rules.Mcp` also `Chem.Play.Golf`: their rooms place a ball and a cup) | each other, any test project |
 | `core/Chat.Bench` | `Game.Core`, `Rules.Mcp` (it drives the server) | the other tools, any test project |
-| `core/Game.Core.Tests` (links `Chemistry/Tests/`, `Scripts/Playtest/Editor/*Tests.cs`) | `Game.Core` | the tools |
-| `core/<Tool>.Tests` (`Rules.Mcp.Tests`, `Playtest.Runner.Tests`, `Chat.Bench.Tests`, `Hold.Runner.Tests`) | its tool, `Game.Core.Tests` for the Chemistry tests' internal helpers (`Friends.cs`) | the other tools |
+| `core/Chem.<Module>.Tests` (each links its module's files of `Chemistry/Tests/`, listed in `core/Chem.Tests.props`; `Chem.Playtest.Tests` links `Scripts/Shell/Playtest/Editor/*Tests.cs`) | `Game.Core` (through `Chem.Shared.Tests`), the module test projects below it for helpers (`docs/TESTING_LAYERS.md`) | the tools |
+| `core/Chem.Land.Tests` (the land's own tests) | `Chem.Land` alone | `Game.Core`, `Chem.Shared.Tests`, any other test project |
+| `core/Prototype.Plans` | links `Scripts/Plans/*.cs` and `core/UnityMath/` (a dotnet-only stand-in for the few `UnityEngine` types the plans use); references `Game.Core` | any other `core/` project |
+| `core/Prototype.Plans.Tests` (links `Scripts/Plans/Tests/*.cs`) | `Prototype.Plans` alone | `Chem.Shared.Tests`, any other test project |
+| `core/Chem.LandWorld.Tests` (the land on a World: the `*WorldTests.cs` halves) | `Chem.Land.Tests`, `Chem.Shared.Tests` | the tools |
+| `core/<Tool>.Tests` (`Rules.Mcp.Tests`, `Playtest.Runner.Tests`, `Chat.Bench.Tests`, `Hold.Runner.Tests`) | its tool, `Chem.Shared.Tests` or `Chem.Sim.Tests` for the Chemistry tests' internal helpers (`core/TestFriends.cs`) | the other tools |
 
 ## Conventions
 
@@ -340,7 +394,9 @@ why in an ADR first. A table lags the code, so the `.asmdef` and `.csproj` files
 | A **chemistry behaviour** that data can't express | Change `Chemistry/`, with a C# golden test (the TS sandbox is frozen: don't port it) |
 | A **physics prop** | Its numbers in `rules/entities.json`, a shape in `PropBuilder` (Editor), which builds its prefab and makes it networked (`NetProp`), and where it stands in `world/things.json` (append to a chunk's list so ids don't shift). Anything it does to cells goes through `ChemEffects.Request` as an `EffectCommand`, never straight to the world: solo it applies at once; online the host stamps it into the next `NetChem` tick batch (D4 in `DECISIONS.md`) and every machine applies it at that tick. A new kind of effect goes in `Chem.EffectKind` and `World.ApplyEffect`. Then rebuild the yard (Prototype > Build Chemistry Yard) so its prefab is built and registered |
 | A **thing to carry** | Its row in `rules/items.json` (light, use, breaks; checked in both `Rules.CheckItems.cs` and `validateRules`). Its id in `ItemIds`, a shape in `ItemBuilder` (Editor), and a spot in `world/things.json` (a pair shares a `link`). A new `use` needs an `ItemUse` behaviour, added in `Carryable.AddBehaviours`, and the use name in both checkers. If what it does should show on other screens, give `NetItem` the state or message (as for the light, the mote and sending stones); a use only its holder sees (the spyglass) needs nothing |
-| A **defense-field raider** | Its row in `rules/entities.json` with a `raider` object (pace, `weak`, `resist`; checked in `Rules.Check.cs`) and its id in `sim.json`'s `defense.kinds`. Raiders are core entities (`World.Raiders.cs`, `World.Defense.cs`), so nothing about them is networked but the start command. Its id in `RaiderIds`, and the Punchy species it's drawn as in `DefenseFieldBuilder` (`kinds`, `species`, `sizes`) |
+| A **defense-field raider** | Its row in `rules/entities.json` with a `raider` object (pace, `weak`, `resist`; checked in `Rules.Check.cs`) and its id in `sim.json`'s `defense.kinds`. Raiders are core entities (`RaiderSystem.cs`; the defense field's waves are `Play/DefenseSystem.cs`, Chem.Play), so nothing about them is networked but the start command. Its id in `RaiderIds`, and the Punchy species it's drawn as in `DefenseFieldBuilder` (`kinds`, `species`, `sizes`) |
+| A **mini-game** (bowling, frisbee) | Its own core folder and assembly beside golf's (`Runtime/Golf/`, `Chem.Play.Golf`): a `WorldMode` with its state in its slot, its balls and pins as `Body`s, its tests in `core/Chem.Play.<Game>.Tests` with the lockstep kit, installed in `ChemGrid.WithModes` and `Desk.Fresh`, drawn from its own view folder. Nothing in `Runtime/*.cs` changes. The recipe is `docs/design/minigames.md` (D22) |
+| A **toy for the game house** (a frisbee, a bowling ball) | An item as above, its row lying on the rack's cells in each map's things (`docs/design/game-house.md`): no new code |
 | **Scenery** | In a builder (`ValleyBuilder`), never placed by hand |
 
 ## Known debt
@@ -352,9 +408,10 @@ What this clean-up left alone, roughly in order of value.
   with the sandbox frozen they can be split on their own, with the goldens
   as the safety net. Then drop `S3776` from `WarningsNotAsErrors` in
   `core/Directory.Build.props`.
-- **No `.asmdef` for `Scripts/`.** The view compiles into
-  `Assembly-CSharp` with the Starter Assets tutorial scripts. An asmdef
-  would enforce rules 2 to 4 above (see `QUALITY.md`, Recommendations).
+- **Rules 2 and 4 are still kept by review.** The view (its layer assemblies, `Prototype.Kit` to `Prototype.Shell`)
+  and the session (`Prototype.Net`) are apart, so rule 3's direction is the
+  compiler's; the view and the core's commands, and editor code, share no
+  such wall yet.
 - **The two demo directors** (`DemoDirector`, `NetDemoDirector`) script
   similar tours in two formats (a coroutine and a step table).
 - **The valley builders keep their layout in static fields**

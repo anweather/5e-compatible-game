@@ -1,3 +1,4 @@
+// The Gauntlet's rules (docs/BACKLOG.md 25; Play/CourseSystem.cs): spell zones, checkpoints, the clock, and the booths' material verbs.
 using System;
 using System.IO;
 using System.Linq;
@@ -5,7 +6,6 @@ using NUnit.Framework;
 
 namespace Chem.Tests
 {
-    /// <summary>The Gauntlet's rules (docs/BACKLOG.md 25; World.Course.cs): spell zones, checkpoints, the clock, and the booths' material verbs.</summary>
     [Category("Simulation")]
     public class CourseTests
     {
@@ -14,8 +14,6 @@ namespace Chem.Tests
 
         static string Last(World w) => w.Log[w.Log.Count - 1].Text;
 
-        // A little course, run east to west: the gate, a lava pit (water and air), a Misty Step booth, the bell.
-        // The same text was in sandbox/test/course.test.ts (frozen 2026-10-31).
         const string Little = @"{
             ""name"": ""The little gauntlet"", ""area"": [18, 0, 54, 11], ""gate"": [50, 2, 52, 8], ""bell"": [20, 2, 22, 8],
             ""booths"": [
@@ -25,16 +23,15 @@ namespace Chem.Tests
 
         static World LittleCourse()
         {
-            var w = new World(R, 60, 12, 3, "dirt");
+            var w = PlayModes.Install(new World(R, 60, 12, 3, "dirt"));
             for (int x = 42; x <= 46; x++) w.At(x, 5).T = "lava";
-            w.SetCourse(CourseLayout.FromJson(Little));
+            w.Play().Course.Set(CourseLayout.FromJson(Little));
             return w;
         }
 
         [Test]
         public void ColdCrustsLavaThatCracksBackFireThawsAnIceWallIntoASlideAndAVentLifts()
         {
-            // Ported from sandbox/test/course.test.ts.
             var w = new World(R, 24, 8, 3, "dirt");
             for (int x = 3; x <= 7; x++) w.At(x, 3).T = "lava";
             for (int y = 2; y <= 4; y++)
@@ -68,7 +65,6 @@ namespace Chem.Tests
         [Test]
         public void ZonesSmotherWhatTheyDontAllowAndTheClockRunsGateToBellWithCheckpoints()
         {
-            // Ported from sandbox/test/course.test.ts.
             var w = LittleCourse();
             w.Cast("fireball", 44, 5, 1);
             Assert.That(Last(w), Is.EqualTo("The lava pit's charm smothers your Fireball"));
@@ -83,30 +79,30 @@ namespace Chem.Tests
             Assert.That(Last(w), Does.Not.Contain("smothers"), "no zone between the booths and the bell");
 
             Assert.That(w.CourseRespawn("ann", 45, 5), Is.Null, "not on a run yet");
-            w.ApplyCourse(new CourseCommand("ann", 51, 5));
+            w.Play().Course.Apply(new CourseCommand("ann", 51, 5));
             Assert.That(Last(w), Is.EqualTo("ann is through the gate: the clock is running"));
             Assert.That(w.CourseRespawn("ann", 51, 5), Is.EqualTo((51, 5)), "downed before the first booth: the gate");
             Run(w, 40);
-            w.ApplyCourse(new CourseCommand("ann", 45, 5));
+            w.Play().Course.Apply(new CourseCommand("ann", 45, 5));
             Assert.That(Last(w), Is.EqualTo("ann reaches the checkpoint at the lava pit"));
             Assert.That(w.CourseRespawn("ann", 45, 5), Is.EqualTo((48, 5)));
-            w.ApplyCourse(new CourseCommand("bob", 45, 5));
+            w.Play().Course.Apply(new CourseCommand("bob", 45, 5));
             Assert.That(w.CourseRespawn("bob", 45, 5), Is.Null, "bob never went through the gate");
             Run(w, 50);
-            w.ApplyCourse(new CourseCommand("ann", 35, 5));
-            w.ApplyCourse(new CourseCommand("ann", 45, 5));
+            w.Play().Course.Apply(new CourseCommand("ann", 35, 5));
+            w.Play().Course.Apply(new CourseCommand("ann", 45, 5));
             Assert.That(w.CourseRespawn("ann", 25, 5), Is.EqualTo((38, 5)), "back is no checkpoint");
             Assert.That(w.CourseRespawn("ann", 10, 5), Is.Null, "outside the course: the yard");
             Run(w, 30);
-            w.ApplyCourse(new CourseCommand("ann", 21, 5));
+            w.Play().Course.Apply(new CourseCommand("ann", 21, 5));
             Assert.That(Last(w), Is.EqualTo("ann rings the bell in 20.0 s: a new best!"));
             Assert.That(w.CourseRespawn("ann", 45, 5), Is.Null, "the run is over");
 
-            w.ApplyCourse(new CourseCommand("ann", 50, 5));
+            w.Play().Course.Apply(new CourseCommand("ann", 50, 5));
             Run(w, 150);
-            w.ApplyCourse(new CourseCommand("ann", 20, 3));
+            w.Play().Course.Apply(new CourseCommand("ann", 20, 3));
             Assert.That(Last(w), Is.EqualTo("ann rings the bell in 25.0 s (best 20.0 s)"));
-            Assert.That($"{w.CourseText()}{w.ZoneText()} {w.CourseHash()} {w.CellHash()} {w.RngState}", Is.EqualTo("|rann:-1:-1:120:150|rbob:-1:-1:0:0|zlava-pit:40:0:49:11:water,air:|zmisty:30:0:39:11::misty-step e965d3a4 c036fca2 3"), "the golden");
+            Assert.That($"{w.Play().Course.Text()}{w.Play().Course.ZoneText()} {w.Play().Course.Hash()} {w.CellHash()} {w.RngState}", Is.EqualTo("|rann:-1:-1:120:150|rbob:-1:-1:0:0|zlava-pit:40:0:49:11:water,air:|zmisty:30:0:39:11::misty-step e965d3a4 c036fca2 3"), "the golden");
         }
 
         [Test]
@@ -115,12 +111,12 @@ namespace Chem.Tests
             var w = LittleCourse();
             string before = w.CastHash();
             new TickBatch(1) { Course = { new CourseCommand("ann", 51, 5) } }.RunOn(w, RuleSet.Plain(R), out _);
-            Assert.That(w.CourseRuns["ann"].Running, "the batch's step started the clock");
+            Assert.That(w.Play().Course.Runs["ann"].Running, "the batch's step started the clock");
             Assert.That(w.CastHash(), Is.Not.EqualTo(before), "the run is hashed");
             Assert.That(new World(R, 60, 12, 3, "dirt").CastHash(), Is.Not.EqualTo(LittleCourse().CastHash()), "and so are the zones");
-            w.ApplyCourse(new CourseCommand("ann", 45, 5));
-            var back = World.Load(w.Save(new Blank()), R, new Blank());
-            Assert.That(back.CourseText(), Is.EqualTo(w.CourseText()));
+            w.Play().Course.Apply(new CourseCommand("ann", 45, 5));
+            var back = PlayModes.Install(World.Load(w.Save(new Blank()), R, new Blank()));
+            Assert.That(back.Play().Course.Text(), Is.EqualTo(w.Play().Course.Text()));
         }
 
         [Test]
@@ -140,9 +136,9 @@ namespace Chem.Tests
                     Assert.That(land[y * valley.GridW + x], Is.InRange(-2, 12), $"({x}, {y}) is dry, flat shore");
             Assert.That(Enumerable.Range(course.Area.X, course.Area.W).Any(x => land[(course.Area.Y - 10) * valley.GridW + x] < -4), "the lake is just north");
 
-            var golf = GolfCommand.Load(ChemistryTests.WorldDir()).Value;
+            var golf = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(ChemistryTests.WorldDir(), "golf.json")));
             int m = R.Sim.Golf.Margin;
-            Assert.That(course.Area.Y, Is.GreaterThan(Math.Max(golf.TeeY, golf.HoleY) + m + 40), "far from spell golf");
+            Assert.That(course.Area.Y, Is.GreaterThan(Math.Max((int)golf["tee"][1], (int)golf["hole"][1]) + m + 40), "far from spell golf");
             var coil = WorldPuzzles.Load(ChemistryTests.WorldDir()).All.Single(p => p.Name == "The meadow coil");
             Assert.That(course.Area.Y - coil.Y, Is.GreaterThan(100), "far from the meadow coil's gate");
             foreach (var v in VillageLayout.Load(ChemistryTests.WorldDir()))
@@ -153,10 +149,10 @@ namespace Chem.Tests
         public void OnTheRealShoreFrostCrustsThePitAndFireTurnsTheWallIntoASlide()
         {
             var valley = TerrainGrid.Valley();
-            var w = new World(R, valley.GridW, valley.GridH, 1, "grass");
+            var w = PlayModes.Install(new World(R, valley.GridW, valley.GridH, 1, "grass"));
             WorldPuzzles.Load(ChemistryTests.WorldDir()).LayInto(w);
             w.SetLand(LandFile.Read(File.ReadAllText(Path.Combine(ChemistryTests.WorldDir(), "land.json")), valley.GridW, valley.GridH));
-            w.SetCourse(CourseLayout.Load(ChemistryTests.WorldDir()));
+            w.Play().Course.Set(CourseLayout.Load(ChemistryTests.WorldDir()));
             w.Cast("frost", 307, 433, 3);
             Assert.That(Enumerable.Range(300, 7).All(x => w.At(x, 433).T == "lava-crust"), "a crust across the pit");
             w.Cast("fireball", 280, 433, 3);

@@ -81,7 +81,7 @@ stable), not something to commit or keep reverting.
 | `world/maps/<id>/` | A map, the valley first (`docs/design/maps-as-data.md`): `map.json` says what it is, `cells.txt` and `land.json` are its cells and land, and `MapCheck` holds them together. What stands where: `things.json` lists the props and items per 64×64 chunk; each gets a stable id from its chunk and its place in the list, so append, never insert. `themes/` and `looks.json` lay the land out (world themes, D11) |
 | `packages/com.anweather.chemistry-core/` | The engine-free C# core (namespace `Chem`), a Unity package our game uses by local path: loads the rules, runs the cell world one tick at a time, deterministically. Sources in `Runtime/` |
 | `unity/Assets/Prototype/Chemistry/` | What stays in the game beside the core: `Mcp/` (the rules MCP and chat tools, the Chemistry.Mcp assembly) and `Tests/` (the core's tests, which need our rules and maps) |
-| `unity/Assets/Prototype/Scripts/` | The Unity view: draws the world, input, the wizard, props, items, HUD; `Net/` is the multiplayer layer; `Editor/` builds scenes and players |
+| `unity/Assets/Prototype/Scripts/` | The Unity view: draws the world, input, the wizard, props, items, HUD; `Net/` is the multiplayer session (the `Prototype.Net` assembly, which the game never references), `Online/` the things' network halves, `Chat/` Claude and speech; `Editor/` builds scenes and players |
 | `core/` | .NET projects that *link* the Chemistry sources (from `packages/`) and tests (from `unity/`) so they build and test without Unity (CI runs these) |
 | `sandbox/` | A TypeScript web paper prototype running the same `rules/`; its sim mirrors the C# core |
 | `tools/probe.sh` | Runs a scripted scenario in the open Editor and prints pass/fail JSON (`docs/FAST_LOOP.md`) |
@@ -94,13 +94,16 @@ The andrew-claude-kit skills read their project settings from `docs/KIT_SETTINGS
 ```sh
 # C# core (what CI's "quality" workflow runs); the Editor isn't needed
 dotnet build core -c Release -warnaserror   # on a many-core Mac add -m:1: a parallel build can turn Rules.Mcp's S3776 into an error
-dotnet test core
+dotnet test core                                # all but the Sweep category (core/default.runsettings)
+dotnet test core -s core/sweep.runsettings      # everything, as CI does
+dotnet test core/Chem.Land.Tests                # one module's tests: Chem.{Shared,Rules,Land,LandWorld,Sim,Play,Lockstep,Playtest}.Tests (docs/TESTING_LAYERS.md)
 dotnet test core --filter "FullyQualifiedName~EveryExampleModPassesTheChecks"   # one test
 dotnet test core --filter TestCategory=Unit    # the quick fixtures, in seconds (docs/TESTING_LAYERS.md)
 dotnet format core --verify-no-changes        # drop --verify-no-changes to fix
-tools/jscpd/run.sh unity/Assets/Prototype sandbox/src   # duplicate-code gate (2%); jscpd pinned in its lockfile
+tools/jscpd/run.sh unity/Assets/Prototype sandbox/src   # duplicate-code gate (2%; CI and the sweep run it, not the landing); jscpd pinned in its lockfile
+node tools/workers/modules.mjs choose <path>...   # which core tests the landing gates run for a change (docs/TESTING_LAYERS.md)
 node --test tools/chat-report.test.mjs        # the chat report, on real records
-node tools/lint/lint.mjs                      # the kit's lint: dead tools/ and docs/ paths fail; comments only warn until #226
+node tools/lint/lint.mjs                      # the kit's lint: dead tools/ and docs/ paths and new comments fail
 
 # Sandbox (CI's "sandbox" workflow)
 cd sandbox && npm ci && npm run typecheck && npm test && npm run build

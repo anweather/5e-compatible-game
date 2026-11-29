@@ -1,3 +1,6 @@
+// Saving a world to disk (World.Save.cs, docs/WORLD_STREAMING.md "Part 2, third slice"):
+// save, load and step equals stepping straight through; a save of a load is the save
+// again; only changed chunks are saved; a save that doesn't fit is refused.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,17 +10,11 @@ using NUnit.Framework;
 
 namespace Chem.Tests
 {
-    /// <summary>
-    /// Saving a world to disk (World.Save.cs, docs/WORLD_STREAMING.md "Part 2, third slice"):
-    /// save, load and step equals stepping straight through; a save of a load is the save
-    /// again; only changed chunks are saved; a save that doesn't fit is refused.
-    /// </summary>
     [Category("Simulation")]
     public class SaveTests
     {
         static Rules R => ChemistryTests.R;
 
-        /// <summary>A made-up land from a seed: grass and brush, stone outcrops, a pond and a bedrock rim.</summary>
         sealed class Meadow : IChunkSource
         {
             readonly int w, h;
@@ -49,17 +46,15 @@ namespace Chem.Tests
 
         const int W = 192, H = 128;
 
-        // The meadow's terrains by a cell's hash out of 100.
         static readonly (uint below, string terrain)[] Lands = { (60, "grass"), (85, "dirt"), (95, "brush"), (100, "stone") };
 
         static World Fresh(IChunkSource source)
         {
-            var w = new World(R, W, H, 5);
+            var w = PlayModes.Install(new World(R, W, H, 5));
             w.MakeFrom(source);
             return w;
         }
 
-        /// <summary>Fire across the meadow, water, dug and raised earth, a chunk let go and a defense field marching.</summary>
         static World Played(IChunkSource source)
         {
             var w = Fresh(source);
@@ -105,7 +100,7 @@ namespace Chem.Tests
         {
             var source = new Meadow(W, H);
             var straight = Played(source);
-            var loaded = World.Load(straight.Save(source), R, source);
+            var loaded = PlayModes.Install(World.Load(straight.Save(source), R, source));
             Assert.That(State(loaded), Is.EqualTo(State(straight)), "as saved");
             Assert.That(straight.Raiders.Count, Is.GreaterThan(0), "raiders were marching when it saved");
             for (int t = 0; t < 120; t++)
@@ -118,10 +113,6 @@ namespace Chem.Tests
             Assert.That(loaded.Log.Count, Is.GreaterThan(0), "and it goes on logging");
         }
 
-        // How to make a cell differ from the source in just one member, and what it reads back as. Every public member of
-        // Cell that can be set is here, so a new one fails CellMembersAreAllInTheGuard until it is: then this test says
-        // whether SameCell, SaveCell and LoadCell know it. Liquid and Sets mean something only while a liquid other than
-        // water stands in the cell (Kind, Setting), so theirs set that too.
         static readonly Dictionary<string, (Action<Cell> set, object value)> Differs = new Dictionary<string, (Action<Cell>, object)>
         {
             ["T"] = (c => c.T = "sand", "sand"),
@@ -146,7 +137,6 @@ namespace Chem.Tests
             ["Cracked"] = (c => c.Cracked = 9, 9),
         };
 
-        // The public members of Cell a save must keep: its fields, and its properties that can be set.
         static IEnumerable<MemberInfo> CellMembers() =>
             typeof(Cell).GetFields(BindingFlags.Public | BindingFlags.Instance).Cast<MemberInfo>()
                 .Concat(typeof(Cell).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.SetMethod?.IsPublic == true))
@@ -174,7 +164,7 @@ namespace Chem.Tests
         public void EveryCellMemberComesThroughASave(string member)
         {
             var w = new World(Magma, 64, 64, 5);
-            var source = new ComboTests.Blank();
+            var source = new Blank();
             w.MakeFrom(source);
             var cell = w.At(20, 20);
             Differs[member].set(cell);
@@ -196,7 +186,7 @@ namespace Chem.Tests
         [TestCase(true)]
         public void TheValleyComesBackFromASaveTheSame(bool cast)
         {
-            string dir = Path.Combine(LandmarkIntentTests.GameWorldDir(), "maps", "valley");
+            string dir = Path.Combine(ChemistryTests.GameWorldDir(), "maps", "valley");
             var straight = GameValley(dir, out var source, out var land);
             int mx = straight.W / 2, my = straight.H / 2;
             if (cast)
@@ -232,8 +222,8 @@ namespace Chem.Tests
         [Test]
         public void ADragonAfterALoadPutsBackWhatTheMapLaid()
         {
-            string dir = Path.Combine(LandmarkIntentTests.GameWorldDir(), "maps", "valley");
-            var straight = GameValley(dir, out var source, out var land);
+            string dir = Path.Combine(ChemistryTests.GameWorldDir(), "maps", "valley");
+            var straight = DragonMode.Install(GameValley(dir, out var source, out var land));
             straight.KeepStart();
             int mx = straight.W / 2, my = straight.H / 2;
             straight.Cast("fireball", 285, 433, 1); // in the Gauntlet: its pits are laid by puzzles.json
@@ -241,18 +231,18 @@ namespace Chem.Tests
             for (int t = 0; t < 30; t++) straight.Step();
             string save = straight.Save(source);
             Assert.That(save, Does.Contain("\"chunks\":[{\"x\""), "the save keeps the laid start");
-            var loaded = World.Load(save, R, source, land: land);
-            Assert.That(loaded.DragonText(), Is.EqualTo(straight.DragonText()));
+            var loaded = DragonMode.Install(World.Load(save, R, source, land: land));
+            Assert.That(DragonMode.Of(loaded).Text(), Is.EqualTo(DragonMode.Of(straight).Text()));
             foreach (var w in new[] { straight, loaded }) w.ApplyDragon(new DragonCommand());
             bool came = false;
-            for (int t = 0; t < 6000 && (!came || straight.Dragon != null); t++)
+            for (int t = 0; t < 6000 && (!came || straight.Dragon() != null); t++)
             {
                 straight.Step();
                 loaded.Step();
-                came |= straight.Dragon != null;
-                if (t % 200 == 0) Assert.That(loaded.DragonText(), Is.EqualTo(straight.DragonText()), $"tick {straight.Tick}");
+                came |= straight.Dragon() != null;
+                if (t % 200 == 0) Assert.That(DragonMode.Of(loaded).Text(), Is.EqualTo(DragonMode.Of(straight).Text()), $"tick {straight.Tick}");
             }
-            Assert.That(came && straight.Dragon == null, Is.True, "the dragon came and went");
+            Assert.That(came && straight.Dragon() == null, Is.True, "the dragon came and went");
             Assert.That(State(loaded), Is.EqualTo(State(straight)));
             Assert.That(loaded.At(285, 433).T, Is.EqualTo(straight.At(285, 433).T));
         }
@@ -263,9 +253,9 @@ namespace Chem.Tests
         [Test]
         public void LandSetAChunkAtATimeIsTheSameLand()
         {
-            string dir = Path.Combine(LandmarkIntentTests.GameWorldDir(), "maps", "valley");
+            string dir = Path.Combine(ChemistryTests.GameWorldDir(), "maps", "valley");
             var eager = GameValley(dir, out var source, out _);
-            var lazy = SparseWorldBench.Build(dir, R, out _);
+            var lazy = BuiltWorlds.Build(dir, R, out _);
             var map = MapFile.Load(dir);
             lazy.SetLandByChunk(LandChunks.Read(File.ReadAllText(Path.Combine(dir, MapFile.LandName)), map.W, map.H));
             int unmade = lazy.LandUnmadeChunks;
@@ -294,7 +284,7 @@ namespace Chem.Tests
         [Test]
         public void ASaveGivenLandIsRefusedWithoutItOrWithOther()
         {
-            string dir = Path.Combine(LandmarkIntentTests.GameWorldDir(), "maps", "valley");
+            string dir = Path.Combine(ChemistryTests.GameWorldDir(), "maps", "valley");
             var w = GameValley(dir, out var source, out _);
             string save = w.Save(source);
             Assert.That(save, Does.Contain("\"landSet\""));
@@ -309,7 +299,7 @@ namespace Chem.Tests
         // a generated map's land is made (LandFromSource, GeneratedSourceTests); SetLand again makes it the game's.
         static World GameValley(string dir, out BakedSource source, out int[] land)
         {
-            var w = SparseWorldBench.Build(dir, R, out source);
+            var w = BuiltWorlds.Build(dir, R, out source);
             land = ValleyLand(dir);
             w.SetLand(land);
             return w;
@@ -347,12 +337,12 @@ namespace Chem.Tests
         {
             var source = new Meadow(W, H);
             string save = Played(source).Save(source);
-            Assert.That(World.Load(save, R, source).Save(source), Is.EqualTo(save));
+            Assert.That(PlayModes.Install(World.Load(save, R, source)).Save(source), Is.EqualTo(save), "its modes take their parts back");
             // The rules' fingerprint left out: any change to rules/ moves it, not just one to the format.
             string pinned = save.Replace(R.Fingerprint, "rules");
             uint hash = 0x811c9dc5;
             foreach (char c in pinned) hash = (hash ^ c) * 0x01000193;
-            Assert.That(hash.ToString("x", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo("c1737215"), "the format (a change here means old saves need a new SaveFormat)");
+            Assert.That(hash.ToString("x", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo("d8925310"), "the format (a change here means old saves need a new SaveFormat)");
         }
 
         [Test]
@@ -400,8 +390,14 @@ namespace Chem.Tests
             Assert.Throws<SaveException>(() => World.Load(save, R, new Meadow(W, H, 4, "test-meadow-2")));
             var modded = R.WithMods(new[] { ModPatch.Parse("{ \"sim\": { \"fire\": { \"spreadChance\": 0.9 } } }") });
             Assert.That(Assert.Throws<SaveException>(() => World.Load(save, modded, source)).Message, Does.Contain("other rules"));
-            Assert.Throws<SaveException>(() => World.Load(save.Replace("\"format\":1", "\"format\":99"), R, source));
+            Assert.Throws<SaveException>(() => World.Load(save.Replace("\"format\":2", "\"format\":99"), R, source));
             Assert.Throws<SaveException>(() => World.Load("not a save", R, source));
+        }
+
+        sealed class Blank : IChunkSource
+        {
+            public string Version => "blank";
+            public void Make(int x, int y, Cell cell) { }
         }
     }
 }

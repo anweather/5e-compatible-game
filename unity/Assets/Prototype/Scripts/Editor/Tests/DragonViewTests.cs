@@ -12,7 +12,6 @@ using UnityEngine;
 [OnTheValley]
 public class DragonViewTests
 {
-    // The Gauntlet's lava pit, its first booth (world/gauntlet.json, puzzles.json).
     const int LavaX = 303, LavaY = 433;
 
     static Rules Quick()
@@ -23,12 +22,11 @@ public class DragonViewTests
         return rules;
     }
 
-    // The whole valley's map is on the built yard's ChemGrid (ValleyBuilder writes it there).
     static void FlyAFlight(World world)
     {
         world.ApplyDragon(new DragonCommand());
-        for (int i = 0; i < 2000 && world.Dragon != null; i++) world.Step();
-        Assert.That(world.Dragon, Is.Null, "the flight ends");
+        for (int i = 0; i < 2000 && world.Dragon() != null; i++) world.Step();
+        Assert.That(world.Dragon(), Is.Null, "the flight ends");
     }
 
     [Test]
@@ -45,10 +43,9 @@ public class DragonViewTests
 
         Assert.That(world.At(LavaX, LavaY).T, Is.EqualTo(TerrainIds.Lava), "the Gauntlet's lava comes back, not the map's meadow");
         Assert.That(world.AllCells().Count(c => c.T == TerrainIds.Coil), Is.EqualTo(puzzleCoils), "the puzzles come back");
-        Assert.That(world.Golf, Is.Not.Null, "the ball is on its tee");
+        Assert.That(world.Golf(), Is.Not.Null, "the ball is on its tee");
     }
 
-    // A stage the perf counts didn't know threw on every frame of a perf run, and no tick ran.
     [Test]
     public void ThePerfCountsNameEveryStageOfATick()
     {
@@ -60,14 +57,14 @@ public class DragonViewTests
     public void TheDragonIsDrawnInOnePieceAtAnyFrameRate()
     {
         var rules = Rules.Load(Path.GetFullPath("../rules"));
-        var world = new World(rules, 256, 256, 3u);
+        var world = DragonMode.Install(new World(rules, 256, 256, 3u));
         world.KeepStart();
         world.ApplyDragon(new DragonCommand());
         var perch = new Vector2(128f, 128f);
         var p = rules.Sim.Dragon;
         DragonFlight.Pose last = default;
         float worst = 0f;
-        for (int i = 0; i < 5000 && world.Dragon != null; i++)
+        for (int i = 0; i < 5000 && world.Dragon() != null; i++)
         {
             for (int part = 0; part < 4; part++)
             {
@@ -78,12 +75,10 @@ public class DragonViewTests
             }
             world.Step();
         }
-        Assert.That(world.Dragon, Is.Null, "the flight ends");
-        // A quarter of a tick at the pass's speed, or a little more on the wheel round; a jump would be a chunk or more.
+        Assert.That(world.Dragon(), Is.Null, "the flight ends");
         Assert.That(worst, Is.LessThan(p.Speed * 2f), "cells between quarter ticks");
     }
 
-    // How big it's drawn, and what follows from that, comes from sim.json: a constant fails this.
     [Test]
     public void ItsSizeIsTheDatas()
     {
@@ -97,19 +92,18 @@ public class DragonViewTests
         Assert.That(DragonFlight.Cruise(modded), Is.EqualTo(DragonFlight.CruiseAtOne * 2.5f).Within(0.001f), "the flight's height goes with it");
     }
 
-    // On a pass it flies its scale's distance behind the core's breath, down the strip's middle.
     [Test]
     public void ABiggerDragonFliesFurtherBehindTheSameBreath()
     {
         var rules = Quick();
         var p = rules.Sim.Dragon;
         p.Speed = 6;
-        var world = new World(rules, 512, 512, 3u);
+        var world = DragonMode.Install(new World(rules, 512, 512, 3u));
         world.KeepStart();
         world.ApplyDragon(new DragonCommand());
         while (!world.BreathBox(out _, out _, out _, out _)) world.Step();
         for (int i = 0; i < 40; i++) world.Step();
-        var flight = world.Dragon;
+        var flight = world.Dragon();
         var pose = DragonFlight.At(world, 0f, Vector2.zero);
         float along = flight.AlongX ? pose.Cell.x : pose.Cell.y;
         Assert.That(Mathf.Abs(along - pose.Lead), Is.EqualTo(DragonFlight.Behind(p)).Within(0.01f));
@@ -120,7 +114,6 @@ public class DragonViewTests
         Assert.That(bigger.Lead, Is.EqualTo(pose.Lead), "the fire stays where the core has it");
     }
 
-    // The funny bit: a whole roll or none, by the flight's hash, so every peer sees the same turns.
     [Test]
     public void ABarrelRollComesRoundToLevelAndIsTheSameOnEveryPeer()
     {
@@ -133,14 +126,14 @@ public class DragonViewTests
 
     static System.Collections.Generic.List<(float first, float last)> Rolls(uint seed)
     {
-        var world = new World(Rules.Load(Path.GetFullPath("../rules")), 256, 256, seed);
+        var world = DragonMode.Install(new World(Rules.Load(Path.GetFullPath("../rules")), 256, 256, seed));
         world.KeepStart();
         world.ApplyDragon(new DragonCommand());
         var rolls = new System.Collections.Generic.List<(float first, float last)>();
         bool turning = false;
-        for (int i = 0; i < 5000 && world.Dragon != null; i++)
+        for (int i = 0; i < 5000 && world.Dragon() != null; i++)
         {
-            bool now = world.Dragon.Phase == DragonPhase.Passes && world.Dragon.Until > 0;
+            bool now = world.Dragon().Phase == DragonPhase.Passes && world.Dragon().Until > 0;
             if (now)
             {
                 float roll = DragonFlight.At(world, 0f, Vector2.zero).Roll;
@@ -157,13 +150,13 @@ public class DragonViewTests
     public void TheSkyDarkensThroughTheWarningAndLiftsAsItLeaves()
     {
         var rules = Rules.Load(Path.GetFullPath("../rules"));
-        var world = new World(rules, 128, 128, 3u);
+        var world = DragonMode.Install(new World(rules, 128, 128, 3u));
         world.KeepStart();
         Assert.That(DragonFlight.Darkness(world), Is.EqualTo(0f));
         world.ApplyDragon(new DragonCommand());
         for (int i = 0; i < rules.Sim.Dragon.WarningTicks * 0.8f; i++) world.Step();
         Assert.That(DragonFlight.Darkness(world), Is.EqualTo(1f).Within(0.01f), "dark before the dive");
-        for (int i = 0; i < 5000 && world.Dragon != null; i++) world.Step();
+        for (int i = 0; i < 5000 && world.Dragon() != null; i++) world.Step();
         Assert.That(DragonFlight.Darkness(world), Is.EqualTo(0f));
     }
 }

@@ -414,6 +414,31 @@ touch them.
 **Height step**
 : One unit of a cell's `Height`: 0.5 m raised or dug.
 
+**System** (in the core)
+: A pass over the world's data with a fixed place in the tick (D9). A game mode's is a class in the core's
+  `Runtime/Play/` named for the mode (`CourseSystem`, ...), owned by the world (`World.CourseSystem`) and run where
+  the mode always ran (`docs/design/architecture-review.md` step 9). *Not* a machine, an act or a Unity system.
+
+**World mode / mode slot / mode part / late stage**
+: A **world mode** is a class deriving from the core's `WorldMode`, installed on a world (`world.Install`) and called by
+  it at fixed places in install order: the Hold's `PlayModes`, golf's `GolfMode`, the Dragon's `DragonMode` (D22,
+  `docs/design/minigames.md`). Its **slot** is its part of the world save, the casts checksum text and the world's
+  start, written where the world calls it; a mode writes nowhere else. Its **part** is a part of the checksum it may
+  name (`PartName`: the dragon's "dragon"), after the Sim's. The **late stage** is the tick's last stage
+  (`TickStage.Late`): what floats lands, each mode's steps run (`LateStep`, a stop after each), then the change audit
+  and its count (`Audited`). ("Mode place", the older places the Hold's state kept in the save and the text, is
+  retired: they went with slots-dragon.) *Not* a **game mode** (a snapshot of mods, below).
+
+**Mini-game**
+: A world mode that is an add-on: its own core assembly (`Chem.Play.Golf`), tests and view folder, touching nothing in
+  Sim. Golf now; frisbee and bowling next.
+
+**Body** (in the core)
+: A thrown or rolled thing the core steps a cell at a time (`Body`, `World.Bodies.cs`): in the air over water and hills,
+  rolling on the ground with the slope, turning back off rock. A mode owns it and saves it; golf's ball is one. *Not* a
+  prop (Unity physics, pushed) or a creature's body. Its **heading**, when it has one, is a whole-number way (`Hx`,
+  `Hy`) it keeps to cell by cell, any angle, in place of the four ways; its **steps** are the cells it goes a tick.
+
 **Carrying**
 : What a whirlwind has taken on and sheds as it travels (`carries` in
   `spells.json`): a fire tornado, a waterspout, a sandstorm, a smoke column
@@ -431,7 +456,7 @@ touch them.
 
 **Shove**
 : A charged cast's knock-back of a creature (`force.push` cells for each
-  charge level and one more; `World.CastShove`). The second goes half as
+  charge level and one more; `RaiderSystem.CastShove`). The second goes half as
   far; after `sim.json` `shove.most` the creature **braces** and doesn't
   move. Each staggers it `shove.staggerTicks`. Thrown along the ground, it
   goes over a drop of `fall.cliffSteps` height steps and takes
@@ -452,9 +477,14 @@ touch them.
 
 **Command / intent**
 : A **command** is an input to the core (`CastCommand`, `EffectCommand`,
-  `ChunkSwitch`, `RuleChange`, `RoomCommand`), the only way anything changes the world.
+  `ChunkSwitch`, `RuleChange`, `RoomCommand`, `ModeCommand`), the only way anything changes the world.
   An **intent** is the network message asking the host for one
   (`CastIntent`, `EffectIntent`, `ChunkIntent`).
+
+**Mode command**
+: A command for a world mode (`ModeCommand`: the mode, a kind, the player, a word and a few whole numbers), on the
+  "modes" command channel; the world hands it to the installed mode that takes it. Golf's place, shot, hole and lift
+  are mode commands; so will a frisbee's throw and a bowl be.
 
 **Command channel**
 : One kind of command on its way over the network (`CommandChannel`, `NetChem`): the host's
@@ -668,16 +698,41 @@ that long, and doesn't march.
   Spike Growth) or a **lock** (brackets round one target).
 
 **Spell golf**
-: One hole played with spells (`World.Golf.cs`, `golf.ts`, BACKLOG §24).
-  The **ball** (core state, not a thing) starts on the **tee**; a cast
-  whose force moves it is a **stroke**; it drops in on the **hole** cell.
-  Lost in water or out of the course's bounds, it goes back on the tee for
-  a stroke's penalty. The course is `world/golf.json`; an act can place a ball and a cup elsewhere.
+: Golf in the valley (`Runtime/Golf/`, `GolfMode`, BACKLOG §24, `docs/design/golf-clubs.md`). A **ball** (core
+  state, a body, not a thing) is hit with a **club**; each **shot** is a **stroke**; it drops in on a **hole**.
+  Lost in water or out of bounds, it goes back to where it was hit from (the course's ball: its **tee**) for a
+  stroke's penalty. A spell that reaches a ball only **nudges** it. The **course** is a map's `golf.json` (a tee, a
+  hole and **the course's ball**, anyone's to play); an act can place a ball and a cup elsewhere.
+
+**Club**
+: An item that hits a golf ball (`rules/items.json` `golf-driver`, `golf-wedge`, `golf-putter`; their flight is
+  `sim.json` `golf.clubs`). A **driver** goes far and low and rolls on, a **wedge** high and short and stops soon, a
+  **putter** only rolls. Carried as any item is; the shoulder buttons do golf while one is in hand.
+
+**Shot**
+: One hit of a ball with a club: the club, the way it's aimed and its **shot power**, a whole number from 1 to
+  `golf.power` (100) that the **shot meter** fills to, like a cast's charge. Andrew's "swing"; *swing* is a gate's.
+  **Addressing** the ball (the "tee up" button) is the view's stance before a shot, not a command.
+
+**Player's ball**
+: A wizard's own golf ball, one each, placed where they like and hit only by them (`GolfBall.Owner`). *Not* the
+  course's ball, which anyone may hit, taking turns.
+
+**Nudge**
+: What a spell does to a golf ball now: it moves it as spells always did (`force`, or a landing's blast), but it's
+  not a stroke, takes no turn and changes no owner.
+
+**Dropped hole**
+: A hole a wizard with a club drops at an aimed distance (`GolfHole`), one per wizard, beside the course's own. Any
+  ball holes in any hole.
+
+**Lip-out**
+: A ball reaching a hole with more than `golf.holeSpeed` cells of roll left runs over it instead of dropping in.
 
 **Spell zone**
 : A block of cells that allows only some elements (a spell is allowed when a
   combo of only those elements casts it) or some spells by id
-  (`SpellZone`, `World.Course.cs`, `course.ts`). A cast landing in it with
+  (`SpellZone`, `Play/CourseSystem.cs`, `course.ts`). A cast landing in it with
   anything else **fizzles**: "The lava pit's charm smothers your Fireball".
   World data, the same on every peer, and in the checksum.
 
@@ -766,6 +821,19 @@ that long, and doesn't march.
 : Anything listed in `world/things.json`: a prop or an item, with a
   stable **thing id** (`ThingId`: its chunk and its place in that chunk's
   list, `4,5#2`). Append to a chunk's list, never insert.
+
+**Game house**
+: A small open shed near a map's spawn with a **rack** of toys to take: four sets of golf's three clubs for now
+  (`docs/design/game-house.md`). Where it stands is the map's `map.json` `games` block; what its rack offers is the
+  items lying on the rack's cells in the map's things, each a single item, taken and put back like any item. *Not* a building (no
+  cells, nothing in the core): it's drawn by the view (`GameHouse`).
+
+**Rack / slot / racked**
+: The **rack** is the game house's stand along its back wall, with a **slot** per toy, laid out from the toys' home
+  cells (`ToyRack`). A toy is **racked** when it stands still in its slot: free (nobody holds it), at rest on the
+  rack's cells (sent home, never taken, or put back there). Racked is only how the view draws it (`PhysicsProp.Racked`,
+  a kinematic body that is neither held nor asleep); the item itself is the same thing as ever. How a toy sits in its
+  slot (standing, lying in a cradle, hung on a peg) is its prefab's `RackSeat`.
 
 **Dressed thing**
 : A thing of a kind a mod added, which has no prefab of its own: a generic
@@ -1117,14 +1185,15 @@ that long, and doesn't march.
 ## The Dragon
 
 **Dragon**
-: The world reset as an event (BACKLOG §26, `World.Dragon.cs`, `sandbox/src/dragon.ts`). Summoned by a
+: The world reset as an event (BACKLOG §26, a world mode: `Runtime/Dragon/DragonMode.cs`; what it puts back is
+  `World.Dragon.cs`'s; `sandbox/src/dragon.ts`). Summoned by a
   `DragonCommand` (the Reset, the host alone online), or by itself past the changed-cell budget, if a mod sets one. Its path
   comes from the seed and the flight's number, never from the world's random numbers. How big it's drawn is
   `dragon.scale` (against a 70 m wingspan): the view's alone, and the breath reaches no further for it.
 
 **Flight**
 : One visit of the dragon, in three phases (`DragonPhase`): the **warning**, then the **passes**, then
-  **leaving**. `World.DragonFlights` counts them.
+  **leaving**. `world.DragonFlights()` counts them.
 
 **Warning**
 : The ticks before the dive (`dragon.warningTicks`, about 30 s), for the view to darken the sky. As it
@@ -1161,7 +1230,7 @@ that long, and doesn't march.
 
 **The Reset / rebuild**
 : The **Reset** (R, View on a pad) calls the dragon. Held for 3 s it's a **rebuild**, the valley rebuilt at once
-  with no dragon (`EventLog.RebuildYard`): the way out of a world gone wrong.
+  with no dragon (`WizardHud.RebuildYard`): the way out of a world gone wrong.
 
 **Starting state**
 : The world as built, kept by `World.KeepStart` before the first tick: each chunk's cells as their changes
@@ -1310,6 +1379,13 @@ that long, and doesn't march.
 **Cold prompt**
 : One with nothing cached to read, so it writes all of Claude's starting
   context. A **warm** one reads most of it.
+
+## The view's wiring
+
+**Registry**
+: A type's own list of its live instances in play (`Registry<T>`, `Registry.cs`), asked in place of a
+  scene search: `ValleyFauna.InPlay`, `PhysicsProp.All`, `PhysicsProp.Near` (by chunk). An instance
+  **joins** in Awake and **leaves** in OnDestroy. *Avoid:* "manager" or "service" for it.
 
 ## Ambiguities settled
 

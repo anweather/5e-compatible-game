@@ -43,7 +43,7 @@ method of its class (`ResetStatics` and the like), and a cached Unity object is 
 run was aborted, 2 when the run couldn't start (unknown name, already playing,
 compiling, wrong scene).
 
-It wraps three project CLI commands (`unity/Assets/Prototype/Scripts/Editor/ProbeCommands.cs`),
+It wraps three project CLI commands (`unity/Assets/Prototype/Scripts/Probes/Editor/ProbeCommands.cs`),
 which you can also call directly:
 
 ```sh
@@ -101,7 +101,7 @@ and `SpellCaster.Cast` (the spell must be in the rules).
 
 | Name | What it does | Checks |
 |---|---|---|
-| `smoke` | Checks every thing of `world/things.json` spawned on its own cell; walks toward the pond for up to 3 s, casts each Elements spell once (Fire Bolt on the oil, Create Water, Ray of Frost, Shocking Grasp, Grease, Gust of Wind, Thunderwave, Levitate), then Shape Earth | `things_spawned` (as many as the data lists, each on its cell with its kind), `walked` (over 1 m), `bar_has_<spell>` for each, `cast_<spell>` ("You cast …" in the World log; not Levitate, which logs nothing there), `fire_started`, `levitate_lifted` (a prop's "floats up" line), `reactions_logged` (World log lines other than casts), `mold_earth_shaped` (its cells' heights changed) |
+| `smoke` | Checks every thing of `world/things.json` spawned on its own cell; walks toward the pond for up to 3 s, casts each Elements spell once (Fire Bolt on the oil, Create Water, Ray of Frost, Shocking Grasp, Grease, Gust of Wind, Thunderwave, Levitate), then Shape Earth | `things_spawned` (as many as the data lists, each on its cell, or racked in a game house's rack, with its kind), `walked` (over 1 m), `bar_has_<spell>` for each, `cast_<spell>` ("You cast …" in the World log; not Levitate, which logs nothing there), `fire_started`, `levitate_lifted` (a prop's "floats up" line), `reactions_logged` (World log lines other than casts), `mold_earth_shaped` (its cells' heights changed) |
 | `fire` | Fire Bolt on the meadow west of the old yard, camera high above | `fire_spread_t10` (more than 1 burning cell at t+10 s); reports burning cells at t+0, t+10 and t+20 s and ash cells at t+0 and t+20 s |
 | `earth` | Earthen Trench west from the pond's bank, wait 8 s, then Wall of Stone across it | `trench_dug`, `trench_has_water_t8` (a trench cell has water), `wall_raised` (every wall cell is a raised wall, or on what was open water at the cast a stepping stone exactly Wall of Stone's `stepping` high, J-039; at least one wall) |
 | `perf` | Fixed camera over the meadow toward the pond for `--seconds` (default 10, 1 to 300) | Only `no_console_errors`; the point is `frames` |
@@ -214,7 +214,7 @@ and `SpellCaster.Cast` (the spell must be in the rules).
 `online` needs a second Editor, so `probe run` does more for it:
 
 - It checks `dragon_summoned_online` too: the host's R calls the dragon, and the checksums compared after it carry
-  the dragon's state (`World.DragonHash`). Holding R is its `reset_online` (`EventLog.RebuildYard`). `dragon_seen_on_the_client` is what the client made of it: the warning in its own core, its flight count, its own sky darkening. A whole flight online isn't run: it would take a rule switch for the staged numbers, on both peers, and the client's reports to go on past `reset-reported`.
+  the dragon's state (`World.DragonHash`). Holding R is its `reset_online` (`WizardHud.RebuildYard`). `dragon_seen_on_the_client` is what the client made of it: the warning in its own core, its flight count, its own sky darkening. A whole flight online isn't run: it would take a rule switch for the staged numbers, on both peers, and the client's reports to go on past `reset-reported`.
 - If Player 2 (Window > Multiplayer > Multiplayer Play Mode) isn't
   running, `probe run` starts it (`VirtualPlayers`, by reflection: MPPM
   2.0 keeps that API internal) and enters Play mode once it is up, about
@@ -233,12 +233,20 @@ and `SpellCaster.Cast` (the spell must be in the rules).
 
 ## Adding a scenario
 
-Subclass `ProbeScenario` (`unity/Assets/Prototype/Scripts/ProbeScenario.cs`), which is a
+Subclass `ProbeScenario` (`unity/Assets/Prototype/Scripts/Probes/ProbeScenario.cs`), which is a
 `ShowcaseScript`, so `Place`, `Cut`, `Fly`, `Wait` and `Yard` work as in the
 showcases. Put the steps in `Run()`, and record with `Check(name, pass,
 detail)`, `Metric(name, value)` and `Shot(label)`. Then add an entry to
 `ProbeScenarios.All` (`ProbeScenarios.cs`) with its name, a description of
 what it checks, and its `max_seconds`. Recompile; `probe list` shows it.
+
+The probes are assemblies of their own, so changing one recompiles only them, not the game:
+`Scripts/Probes/` is `Prototype.Probes` (the scenarios and their helpers; it references the game's layer assemblies, and
+nothing in the game references it), `Probes/Editor/` is the Editor-only `Prototype.Probes.Editor` (the CLI) and
+`Probes/Editor/Tests/` is `Prototype.Probes.Tests`. Put a new scenario in `Scripts/Probes/`. A probe that needs
+something of the game's makes it public there; the game never reads a probe (`VirtualPlayer` and `WeatherMods` are
+the game's own, used by the probes). `Prototype.Probes` goes into player builds, as the probes always have, and
+does nothing there unless a scenario is started.
 
 ## Not covered yet
 

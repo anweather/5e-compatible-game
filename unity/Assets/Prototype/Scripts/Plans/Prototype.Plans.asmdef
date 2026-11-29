@@ -1,0 +1,19 @@
+{
+    "name": "Prototype.Plans",
+    "rootNamespace": "",
+    "references": [
+        "Chemistry",
+        "Chem.Play.Dragon",
+        "Chem.Land",
+        "Prototype.Analyzers"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
