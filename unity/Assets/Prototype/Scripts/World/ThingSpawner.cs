@@ -313,7 +313,7 @@ public class ThingSpawner : MonoBehaviour
         return null;
     }
 
-    GameObject PrefabFor(string kind)
+    public GameObject PrefabFor(string kind)
     {
         var baked = Baked(kind);
         if (baked != null) return baked;

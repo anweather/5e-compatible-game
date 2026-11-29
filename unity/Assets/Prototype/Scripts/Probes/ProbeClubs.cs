@@ -6,8 +6,9 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
 // The probe's clubs scenario (docs/design/golf-clubs.md, game-house.md), on whatever map the Editor plays (unity/Temp/map:
-// the valley, hills-12x10 or scale-12x10): the game house drawn by the spawn with four sets of golf's clubs on its rack;
-// the wizard takes a driver (the shoulders are golf's, the hints say so), puts a ball down, addresses it and steps back
+// the valley, hills-12x10 or scale-12x10): the game house drawn by the spawn with four sets of golf's clubs standing in
+// its rack, each racked in its slot; a wedge taken leaves its slot empty and dropped out by the door lies there; a driver
+// taken leaves its slot empty and set down on the rack stands in its slot again; then the wizard takes a driver (the shoulders are golf's, the hints say so), puts a ball down, addresses it and steps back
 // with B on a virtual pad (the club stays in hand), addresses it again, fills the shot meter and
 // drives it far past the old 64-cell cap for one stroke, the drive's way picked so its line is dry, open ground the
 // whole way. Then a hole dropped a few cells on, the putter fetched from the rack and the ball putted in; then a new
@@ -77,12 +78,71 @@ public class ClubsProbe : ProbeScenario
         yield return Wait(0.4f);
         Shot("house");
         yield return null;
+        if (!Stop(!Racked(house))) yield break;
+        yield return Rack(house, shed, front);
 
         yield return Take(ItemIds.GolfDriver);
         Check("holding_the_driver", play.Club?.Id == ItemIds.GolfDriver, holder.Held != null ? holder.Held.Prop.kind : "nothing");
         Check("the_shoulders_are_golfs", caster.controls != null && caster.controls.ShouldersTaken);
         Check("the_hints_say_so", play.HintLine().Contains("put your ball down"), play.HintLine());
         Stop(play.Club == null);
+    }
+
+    bool Racked(GameHouse house)
+    {
+        var rack = house.Rack;
+        Check("the_rack_is_laid_out", rack != null && rack.Slots.Count == 3 * Sets, rack != null ? $"{rack.Slots.Count} slots" : "no rack");
+        if (rack == null) return false;
+        var empty = rack.Slots.Where(rack.Empty).Select(s => s.Id.ToString()).ToList();
+        Check("every_club_stands_in_its_slot", empty.Count == 0, "empty: " + string.Join(", ", empty));
+        return true;
+    }
+
+    IEnumerator Rack(GameHouse house, Vector3 shed, Vector3 front)
+    {
+        var rack = house.Rack;
+        var inward = front - shed;
+        inward.y = 0f;
+        inward.Normalize();
+        yield return LookAtTheRack(shed, front, inward);
+        Shot("rack-standing");
+        yield return null;
+
+        var wedge = Carryable.All.FirstOrDefault(c => c.Prop != null && c.Prop.kind == ItemIds.GolfWedge && c.Prop.Racked);
+        yield return Take(ItemIds.GolfWedge, wedge);
+        var wedgeSlot = wedge != null ? rack.Slots.FirstOrDefault(s => s.Id == wedge.Prop.Thing) : null;
+        Check("a_taken_wedge_leaves_its_slot_empty", holder.Held == wedge && wedgeSlot != null && rack.Empty(wedgeSlot) && !wedge.Prop.Racked);
+        Teleport(new Vector3(front.x, grid.GroundAt(front) + 0.05f, front.z) + inward * 1.5f);
+        yield return Wait(0.3f);
+        holder.Drop();
+        yield return Wait(2.5f);
+        Check("dropped_by_the_door_it_lies_there", wedge != null && holder.Held == null && !wedge.Prop.Racked && !rack.OnTheRack(wedge.transform.position),
+            wedge != null ? $"{wedge.transform.position}" : "no wedge");
+
+        var driver = Carryable.All.FirstOrDefault(c => c.Prop != null && c.Prop.kind == ItemIds.GolfDriver && c.Prop.Racked);
+        var stood = driver != null ? driver.transform.position : Vector3.zero;
+        yield return Take(ItemIds.GolfDriver, driver);
+        var driverSlot = driver != null ? rack.Slots.FirstOrDefault(s => s.Id == driver.Prop.Thing) : null;
+        Check("a_taken_driver_leaves_its_slot_empty", holder.Held == driver && driverSlot != null && rack.Empty(driverSlot) && !driver.Prop.Racked);
+        yield return LookAtTheRack(shed, front, inward);
+        Shot("rack-standing-two-taken");
+        yield return null;
+        Teleport(new Vector3(stood.x, grid.GroundAt(stood) + 0.05f, stood.z) + inward * 0.8f);
+        yield return Wait(0.2f);
+        holder.SetDownAt(stood + inward * 0.3f + Vector3.up * 0.4f);
+        float waited = 0f;
+        for (; waited < 4f && driver != null && !driver.Prop.Racked; waited += Time.deltaTime) yield return null;
+        Metric("racked_after_put_back_s", waited);
+        Check("put_back_it_stands_in_its_slot_again", driver != null && driver.Prop.Racked && !rack.Empty(driverSlot) && (driver.transform.position - stood).magnitude < 0.05f,
+            driver != null ? $"racked {driver.Prop.Racked}, {(driver.transform.position - stood).magnitude:0.000} m from where it stood" : "no driver");
+    }
+
+    IEnumerator LookAtTheRack(Vector3 shed, Vector3 front, Vector3 inward)
+    {
+        var aside = front + Vector3.Cross(Vector3.up, inward) * 5f;
+        Teleport(new Vector3(aside.x, grid.GroundAt(aside) + 0.05f, aside.z));
+        Cut(shed + inward * 4.4f + Vector3.up * 1.5f, shed - inward * 1.8f + Vector3.up * 0.6f);
+        yield return Wait(0.4f);
     }
 
     IEnumerator PadBack()
@@ -200,16 +260,19 @@ public class ClubsProbe : ProbeScenario
         }
     }
 
-    IEnumerator Take(string kind)
+    IEnumerator Take(string kind, Carryable which = null)
     {
         if (holder.Held != null && holder.Held.Prop.kind == kind) yield break;
         if (holder.Held != null) holder.Drop();
         yield return Wait(0.3f);
-        var item = Carryable.All.FirstOrDefault(c => c.Prop != null && c.Prop.kind == kind && c.Holder == null);
+        var item = which != null ? which : Carryable.All.FirstOrDefault(c => c.Prop != null && c.Prop.kind == kind && c.Holder == null);
         Check("found_" + kind, item != null);
         if (item == null) yield break;
         var at = item.transform.position;
-        Teleport(new Vector3(at.x, grid.GroundAt(at) + 0.05f, at.z) + Vector3.back * 0.6f);
+        var house = GameHouse.InPlay;
+        var outward = house != null && item.Prop.Racked ? house.Front - at : Vector3.back;
+        outward.y = 0f;
+        Teleport(new Vector3(at.x, grid.GroundAt(at) + 0.05f, at.z) + outward.normalized * 0.8f);
         yield return Wait(0.3f);
         holder.PickUp(item);
         for (float t = 0f; t < 2f && holder.Held != item; t += Time.deltaTime) yield return null;

@@ -24,7 +24,7 @@ don't change): `golf-driver`, `golf-wedge`, `golf-putter`, each with a name, a m
 ours, not the SRD's. Carried, dropped and thrown as any item is (`Carryable`, `NetItem`): the core never knows who holds
 what, so a shot names its club and the view sends only the club in hand.
 
-They lie on the **game house**'s rack by each map's spawn (`docs/design/game-house.md`; Andrew, 2026-11-28, which
+They stand in the **game house**'s rack by each map's spawn (`docs/design/game-house.md`; Andrew, 2026-11-28, which
 replaced the first plan of rows by the course's tee): the valley's `things.json`, chunk (4, 5), six cells south of the
 spawn; the hills' `map.json` `"things"`; the Scale Island's are the valley's, through its bake. **Four sets** (Andrew,
 2026-11-28: "Let's have four of each kind of club. Four sets."), each club a single item; take one and put it back as

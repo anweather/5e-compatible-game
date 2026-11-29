@@ -828,6 +828,13 @@ that long, and doesn't march.
   items lying on the rack's cells in the map's things, each a single item, taken and put back like any item. *Not* a building (no
   cells, nothing in the core): it's drawn by the view (`GameHouse`).
 
+**Rack / slot / racked**
+: The **rack** is the game house's stand along its back wall, with a **slot** per toy, laid out from the toys' home
+  cells (`ToyRack`). A toy is **racked** when it stands still in its slot: free (nobody holds it), at rest on the
+  rack's cells (sent home, never taken, or put back there). Racked is only how the view draws it (`PhysicsProp.Racked`,
+  a kinematic body that is neither held nor asleep); the item itself is the same thing as ever. How a toy sits in its
+  slot (standing, lying in a cradle, hung on a peg) is its prefab's `RackSeat`.
+
 **Dressed thing**
 : A thing of a kind a mod added, which has no prefab of its own: a generic
   prefab (`dressed-prop`, `dressed-item`) wearing the body of a fauna species

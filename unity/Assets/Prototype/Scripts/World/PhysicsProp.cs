@@ -16,6 +16,8 @@ using UnityEngine;
 //
 // In an inactive chunk it sleeps (kinematic, its ticks held) and wakes as the
 // chunk activates (ChemGrid.ChunkSwitched): the view only, the world isn't touched.
+// A toy in a game house's rack is racked (Rack): kinematic too, set in its slot by
+// the rack, neither held nor asleep, until it's taken or sent home (docs/design/game-house.md).
 //
 // Online (NetProp) only the host runs all this; a client's copy is a puppet
 // that follows the host's and only shows its flames and its end.
@@ -56,6 +58,7 @@ public class PhysicsProp : MonoBehaviour, IPushable
     bool broken;
     NetProp net;
     bool asleep;
+    bool racked;
     Vector3 heldVelocity, heldSpin;
     Vector2Int home;
 
@@ -67,11 +70,46 @@ public class PhysicsProp : MonoBehaviour, IPushable
 
     public bool Asleep => asleep;
 
-    public bool Held => body.isKinematic && !asleep && !Puppet;
+    public bool Racked => racked;
+
+    public bool Held => Body.isKinematic && !asleep && !racked && !Puppet;
+
+    Rigidbody Body
+    {
+        get
+        {
+            if (body == null) body = GetComponent<Rigidbody>();
+            return body;
+        }
+    }
+
+    public void Rack(Vector3 at, Quaternion turn)
+    {
+        if (Puppet || asleep) return;
+        if (!racked && Body.isKinematic) return;
+        if (!racked)
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            racked = true;
+            body.isKinematic = true;
+        }
+        transform.SetPositionAndRotation(at, turn);
+        body.position = at;
+        body.rotation = turn;
+    }
+
+    public void LeaveRack()
+    {
+        if (!racked) return;
+        racked = false;
+        Body.isKinematic = false;
+    }
 
     public void BackAsBuilt(Vector3 at, Quaternion turn)
     {
         if (State != null) State = new PropState(State.Def);
+        LeaveRack();
         ShowFlames(false);
         if (!body.isKinematic)
         {

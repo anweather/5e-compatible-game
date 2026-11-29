@@ -6,7 +6,8 @@ using UnityEngine;
 // Prototype > Build Chemistry Yard, one per item in Generated/Things/: three
 // glowing balls, a bullseye lantern, a spyglass, a Dancing Lights mote, a
 // sending stone, a pick, a ball to kick about (Kicker) and golf's three clubs (a shaft and a head each: the driver's
-// round and deep, the wedge's a tilted blade, the putter's a flat block; docs/design/golf-clubs.md). Where they lie is data, world/things.json (ThingSpawner
+// round and deep, the wedge's a tilted blade, the putter's a flat block; docs/design/golf-clubs.md; each stands in the game
+// house's rack, its RackSeat). Where they lie is data, world/things.json (ThingSpawner
 // spawns them; a pair of sending stones share a "link" there). Their light,
 // colour and use come from the rules at runtime; these are only greybox shapes.
 public static class ItemBuilder
@@ -30,6 +31,7 @@ public static class ItemBuilder
             PropBuilder.Make(go, id);
             go.AddComponent<Carryable>();
             go.AddComponent<NetItem>();
+            if (IsClub(id)) go.AddComponent<RackSeat>().sits = RackSeat.Sits.Standing;
             built.Add(PropBuilder.Save(go, id));
         }
         var dressed = PropBuilder.Dressed(ThingSpawner.DressedItem);
@@ -106,6 +108,8 @@ public static class ItemBuilder
             }
         }
     }
+
+    static bool IsClub(string id) => id == ItemIds.GolfDriver || id == ItemIds.GolfWedge || id == ItemIds.GolfPutter;
 
     const float ShaftWidth = 0.025f, ShaftHalf = 0.5f;
 
