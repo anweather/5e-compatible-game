@@ -28,18 +28,18 @@
         { "kind": "dancing-lights", "cell": [33, 9] },
         { "kind": "sending-stone", "cell": [36, 6], "link": "stones", "note": "by the start" },
         { "kind": "pick", "cell": [37, 11], "note": "by the start: digs rock" },
-        { "kind": "golf-driver", "cell": [39, 15], "note": "the game house's rack, south of the start (map.json games): golf's clubs, four sets, a set a column, the drivers by the rack (docs/design/game-house.md)" },
-        { "kind": "golf-wedge", "cell": [39, 14], "note": "the game house's rack: set 1" },
-        { "kind": "golf-putter", "cell": [39, 13], "note": "the game house's rack: set 1" },
+        { "kind": "golf-driver", "cell": [39, 15], "note": "the game house's rack, south of the start (map.json games): golf's clubs, four sets, a set a cell along the back wall, standing in the rack's slots (docs/design/game-house.md)" },
+        { "kind": "golf-wedge", "cell": [39, 15], "note": "the game house's rack: set 1" },
+        { "kind": "golf-putter", "cell": [39, 15], "note": "the game house's rack: set 1" },
         { "kind": "golf-driver", "cell": [40, 15], "note": "the game house's rack: set 2" },
-        { "kind": "golf-wedge", "cell": [40, 14], "note": "the game house's rack: set 2" },
-        { "kind": "golf-putter", "cell": [40, 13], "note": "the game house's rack: set 2" },
+        { "kind": "golf-wedge", "cell": [40, 15], "note": "the game house's rack: set 2" },
+        { "kind": "golf-putter", "cell": [40, 15], "note": "the game house's rack: set 2" },
         { "kind": "golf-driver", "cell": [42, 15], "note": "the game house's rack: set 3" },
-        { "kind": "golf-wedge", "cell": [42, 14], "note": "the game house's rack: set 3" },
-        { "kind": "golf-putter", "cell": [42, 13], "note": "the game house's rack: set 3" },
+        { "kind": "golf-wedge", "cell": [42, 15], "note": "the game house's rack: set 3" },
+        { "kind": "golf-putter", "cell": [42, 15], "note": "the game house's rack: set 3" },
         { "kind": "golf-driver", "cell": [43, 15], "note": "the game house's rack: set 4" },
-        { "kind": "golf-wedge", "cell": [43, 14], "note": "the game house's rack: set 4" },
-        { "kind": "golf-putter", "cell": [43, 13], "note": "the game house's rack: set 4" }
+        { "kind": "golf-wedge", "cell": [43, 15], "note": "the game house's rack: set 4" },
+        { "kind": "golf-putter", "cell": [43, 15], "note": "the game house's rack: set 4" }
       ]
     },
     {

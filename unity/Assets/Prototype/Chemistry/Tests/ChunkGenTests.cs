@@ -67,7 +67,7 @@ namespace Chem.Tests
             return h;
         }
 
-        internal const uint NineGolden = 0x201c6381u;
+        internal const uint NineGolden = 0x3a5a8070u;
         static readonly (int x, int y, uint hash)[] ChunkGoldens = { (13, 13, 0xf3fe1169u), (9, 20, 0xaae09923u), (4, 4, 0x8ba5599du), (26, 0, 0xf8076225u) };
 
         [Test]
