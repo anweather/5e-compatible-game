@@ -34,7 +34,7 @@
 
     <!-- The land alone: hills, chunk generation, world plans, themes, biomes, map files, the land's folders (LandFolders). -->
     <ChemTestsLand Include="$(ChemTests)Hills*.cs;$(ChemTests)Map*.cs;$(ChemTests)WorldPlan*.cs;$(ChemTests)Landmark*.cs;$(ChemTests)Biome*.cs" />
-    <ChemTestsLand Include="$(ChemTests)BakeTests.cs;$(ChemTests)ChunkGenTests.cs;$(ChemTests)ContourTests.cs;$(ChemTests)FarRingTests.cs;$(ChemTests)GroundPackTests.cs;$(ChemTests)LandFolders.cs;$(ChemTests)RoadGradeTests.cs;$(ChemTests)RowPadTests.cs;$(ChemTests)ScaleIslandTests.cs;$(ChemTests)SeaMaskTests.cs;$(ChemTests)ThemeTests.cs;$(ChemTests)VillageTests.cs;$(ChemTests)WorldGenTests.cs;$(ChemTests)WorldTwelveTests.cs" />
+    <ChemTestsLand Include="$(ChemTests)BakeTests.cs;$(ChemTests)ChunkGenTests.cs;$(ChemTests)ContourTests.cs;$(ChemTests)FarRingTests.cs;$(ChemTests)GroundPackTests.cs;$(ChemTests)LandFolders.cs;$(ChemTests)RoadGradeTests.cs;$(ChemTests)RowPadTests.cs;$(ChemTests)ScaleIslandTests.cs;$(ChemTests)SeaMaskTests.cs;$(ChemTests)ThemeTests.cs;$(ChemTests)ValleyIsleTests.cs;$(ChemTests)VillageTests.cs;$(ChemTests)WorldGenTests.cs;$(ChemTests)WorldTwelveTests.cs" />
 
     <!-- The land on a World: a map's chunks made into one, laid stamps, terrain, the benches, and each land fixture's
          tests that run peers on a World (the *WorldTests.cs halves). Chem.Land.Tests builds on Chem.Land alone; these
