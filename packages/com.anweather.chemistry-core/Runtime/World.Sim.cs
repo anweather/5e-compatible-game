@@ -63,6 +63,7 @@ namespace Chem
         {
             ModesStepping();
             Tick++;
+            chance.Ticked();
             logged.Clear();
             strikes.Clear();
             combosFired.Clear();
