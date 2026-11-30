@@ -328,6 +328,7 @@ namespace Chem
         public DragonParams Dragon = new DragonParams();
         public StrikeParams Strike = new StrikeParams();
         public PlayerParams Player = new PlayerParams();
+        public ChanceParams Chance = new ChanceParams();
     }
 
     public sealed class CellCond
@@ -996,6 +997,7 @@ namespace Chem
             s.Dragon = DragonParams.Parse(o["dragon"]);
             s.Strike = StrikeParams.Parse(o["strike"]);
             s.Player = PlayerParams.Parse(o["player"]);
+            s.Chance = ChanceParams.Parse(o["chance"]);
             if (o["day"] is JObject day)
             {
                 s.Day.LengthMinutes = Num(day["lengthMinutes"]) ?? s.Day.LengthMinutes;

@@ -63,6 +63,7 @@ namespace Chem
         {
             ModesStepping();
             Tick++;
+            chance.Ticked();
             logged.Clear();
             strikes.Clear();
             combosFired.Clear();
@@ -482,9 +483,10 @@ namespace Chem
                 AddGas(c, Rules.Sim.WaterBoils, 1);
                 return;
             }
-            if (Doused(c)) return;
-            if (c.Gas != null) FlashGas(CellX(ch, i), CellY(ch, i));
-            if (c.Gas != Rules.Sim.WaterBoils && Rand() < p.SmokeChance) AddGas(c, SmokeOf(c), 1);
+            int x = CellX(ch, i), y = CellY(ch, i);
+            if (Doused(c, x, y)) return;
+            if (c.Gas != null) FlashGas(x, y);
+            if (c.Gas != Rules.Sim.WaterBoils && chance.Happens(ChanceSite.FireSmoke, x, y, p.SmokeChance)) AddGas(c, SmokeOf(c), 1);
             Spread(ch, i, c, p);
             if (--c.Fuel > 0) return;
             BurnOut(ch, i, c);
@@ -532,7 +534,7 @@ namespace Chem
             {
                 var n = Chunk.Next(ch, i, d, out var nch, out int ni);
                 if (n == null || !nch.Active || n.Fire > 0) continue;
-                if (Rand() < SpreadChance(c, n, d, p) * fade)
+                if (chance.Happens(ChanceSite.FireSpread, CellX(nch, ni), CellY(nch, ni), SpreadChance(c, n, d, p) * fade))
                 {
                     Apply(x + DirX(d), y + DirY(d), "fire", 1, -1, false);
                     if (p.FadeCells > 0 && n.Fire > 0) nch.FireGeneration[ni] = ch.FireGeneration[i] + 1;
@@ -727,7 +729,7 @@ namespace Chem
         void ShedFrom(Chunk ch, int i, Cell c)
         {
             if (!Rules.Gases.TryGetValue(c.Gas, out var g) || g.Sheds == null || g.ShedEvery <= 0 || Tick % g.ShedEvery != 0) return;
-            if (g.ShedChance < 1 && Rand() >= g.ShedChance) return;
+            if (g.ShedChance < 1 && !chance.Happens(ChanceSite.GasShed, CellX(ch, i), CellY(ch, i), g.ShedChance)) return;
             Apply(CellX(ch, i), CellY(ch, i), g.Sheds, 1, -1, false);
             if (g.Sheds == "lightning") shedStrikes.Add((CellX(ch, i), CellY(ch, i), Tick));
         }
@@ -770,7 +772,8 @@ namespace Chem
         void Drift(Chunk ch, int i)
         {
             var c = ch.ActiveCells[i];
-            if (Rand() < DecayOf(c.Gas))
+            int x = CellX(ch, i), y = CellY(ch, i);
+            if (chance.Happens(ChanceSite.GasDecay, x, y, DecayOf(c.Gas)))
             {
                 c.GasAmt--;
                 Condense(ch, i, c);
@@ -781,7 +784,7 @@ namespace Chem
                 c.GasAmt = 0;
                 return;
             }
-            if (WindDir >= 0 && Rand() < 0.5 && BlowDownwind(ch, i, c)) return;
+            if (WindDir >= 0 && chance.Happens(ChanceSite.GasDrift, x, y, 0.5) && BlowDownwind(ch, i, c)) return;
             if (c.GasAmt < 2) return;
             gasOptions.Clear();
             for (int d = 0; d < 4; d++)
@@ -792,7 +795,7 @@ namespace Chem
             }
             if (gasOptions.Count > 0)
             {
-                AddGas(gasOptions[(int)Math.Floor(Rand() * gasOptions.Count)], c.Gas, 1);
+                AddGas(gasOptions[chance.Below(ChanceSite.GasPick, x, y, gasOptions.Count)], c.Gas, 1);
                 c.GasAmt--;
             }
         }

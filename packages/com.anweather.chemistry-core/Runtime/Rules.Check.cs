@@ -492,7 +492,8 @@ namespace Chem
                 foreach (var s in r["spells"])
                     foreach (var key in SpellNumbers) Number(s[key], $"spell {Show(s["id"])}: {key}", 0);
                 foreach (var rule in r["cellRules"].OfType<JObject>()) RuleNumbers(rule);
-                Sim((JObject)r["sim"], "");
+                Sim(new JObject(((JObject)r["sim"]).Properties().Where(p => p.Name != "chance")), "");
+                Errors.AddRange(ChanceParams.Problems(r["sim"]["chance"]));
                 var min = (r["sim"]["height"] as JObject)?["min"];
                 if (min != null && (min.Type == JTokenType.Integer || min.Type == JTokenType.Float) && (double)min > 0)
                     Errors.Add("sim height.min must be at most 0");

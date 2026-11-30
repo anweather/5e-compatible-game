@@ -88,7 +88,8 @@ on for everyone in a room at the same tick. The MCP server produces those same p
   cover, gas, element, entity or item, a `mix` of colours, with `where` a colour or mix that holds only
   round a place, a cell or the player asking, and with `by` one that colours only what a
   player casts (see "Looks")
-- `tune(param, value)`: a sim parameter, within the bounds the rules declare. The dragon's fields are sim
+- `tune(param, value)`: a sim parameter, within the bounds the rules declare; `chance.adapter` or
+  `chance.sites.<site>` picks how chance decides (`dice`, `counted` or `deck`, D23; `rules/README.md` "Chance"). The dragon's fields are sim
   (`dragon.*`, `World.Dragon.cs`), each bounded in `budgets.json`; `dragon.budget` is 0 (or `never`) by default, so it comes only
   when summoned; a number brings it by itself past that many changed cells. `list dragon` and `describe dragon` say what each field does (`Workbench.Dragon.cs`, #77)
 - `set_player(stat, value, who?)`: a player's own speed, size, jump or jumps (see "Player stats")

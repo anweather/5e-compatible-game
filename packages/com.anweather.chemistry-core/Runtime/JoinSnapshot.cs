@@ -17,7 +17,7 @@ namespace Chem
     {
         public const int Format = 1;
 
-        public static readonly IReadOnlyList<string> SimParts = new[] { "cells", "rules", "things", "sky", "casts and stands", "audit", "land" };
+        public static readonly IReadOnlyList<string> SimParts = new[] { "cells", "rules", "things", "sky", "casts and stands", "audit", "land", "chance" };
 
         public static IReadOnlyList<string> PartNamesOf(World world)
         {
@@ -41,7 +41,7 @@ namespace Chem
         public static string[] ChecksumOf(World world)
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
-            var sim = new[] { world.CellHash(), world.Rules.Fingerprint, world.ThingsNow.Fingerprint, world.SkyHash(), world.CastHash(), world.AuditHash(), world.LandHash() };
+            var sim = new[] { world.CellHash(), world.Rules.Fingerprint, world.ThingsNow.Fingerprint, world.SkyHash(), world.CastHash(), world.AuditHash(), world.LandHash(), world.ChanceHash() };
             return sim.Concat(world.PartModes().Select(m => Fnv1a.Hash(m.PartText()))).ToArray();
         }
 

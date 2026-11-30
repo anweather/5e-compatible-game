@@ -69,8 +69,8 @@ namespace Chem
             if (!WeatherActs) return;
             WeatherOnCells(rows, tickChunks);
             var p = Rules.Sim.Weather;
-            if (now.Kind == WeatherKind.Storm && Tick % p.StrikeEvery == 0 && Rand() < p.StrikeChance * now.Strength / 100) Strike();
-            if (now.Meteors > 0 && Tick % p.MeteorEvery == 0 && Rand() < p.MeteorChance * now.Meteors / 100) Meteor();
+            if (now.Kind == WeatherKind.Storm && Tick % p.StrikeEvery == 0 && chance.Happens(ChanceSite.Storm, 0, 0, p.StrikeChance * now.Strength / 100)) Strike();
+            if (now.Meteors > 0 && Tick % p.MeteorEvery == 0 && chance.Happens(ChanceSite.Meteors, 0, 0, p.MeteorChance * now.Meteors / 100)) Meteor();
         }
 
         void WeatherOnCells(RowSpan[] rows, Chunk[] chunks)
@@ -138,7 +138,7 @@ namespace Chem
                 {
                     var c = cells[i];
                     if (IsBlocking(c) || c.Water >= max || !TakesWater(c)) continue;
-                    if (Rand() < chance)
+                    if (this.chance.Happens(ChanceSite.RainFill, CellX(s.Chunk, i), CellY(s.Chunk, i), chance))
                     {
                         c.Water++;
                         c.Liquid = 0;
@@ -161,7 +161,7 @@ namespace Chem
                     if (c.Water == 0 || c.Frozen || c.Liquid != 0) continue;
                     if (c.Water <= 2)
                     {
-                        if (Rand() < chance) c.Water--;
+                        if (this.chance.Happens(ChanceSite.RainDry, CellX(s.Chunk, i), CellY(s.Chunk, i), chance)) c.Water--;
                     }
                     else if (turns > 0 && p.SoakPass > 0 && OnTurn(s.Chunk, i, beat, turns) && Seeps(s.Chunk, i, c)) c.Water--;
                 }
@@ -200,7 +200,9 @@ namespace Chem
                 {
                     var c = cells[i];
                     if (c.Water == 0 || c.Water > 2 || c.Frozen == freeze) continue;
-                    if (c.Liquid == 0 ? Rand() < chance : freeze && LiquidFreezes(c) != null && Rand() < chance) FreezeThin(s.Chunk, c, freeze);
+                    int x = CellX(s.Chunk, i), y = CellY(s.Chunk, i);
+                    if (c.Liquid == 0 ? this.chance.Happens(ChanceSite.Freeze, x, y, chance) : freeze && LiquidFreezes(c) != null && this.chance.Happens(ChanceSite.Freeze, x, y, chance))
+                        FreezeThin(s.Chunk, c, freeze);
                 }
             }
         }
@@ -225,9 +227,10 @@ namespace Chem
             if (c.Water > 0 || c.Fire > 0 || IsBlocking(c)) return;
             if (c.Cover == null)
             {
-                if (Rand() < cover) c.Cover = w.SnowCover;
+                if (chance.Happens(ChanceSite.SnowCover, CellX(ch, i), CellY(ch, i), cover)) c.Cover = w.SnowCover;
             }
-            else if (c.Cover == w.SnowCover && w.BankCover != null && Rand() < (Sheltered(ch, i, upwind) ? bank : deepen)) c.Cover = w.BankCover;
+            else if (c.Cover == w.SnowCover && w.BankCover != null && chance.Happens(ChanceSite.SnowBank, CellX(ch, i), CellY(ch, i), Sheltered(ch, i, upwind) ? bank : deepen))
+                c.Cover = w.BankCover;
         }
 
         void Veil(Chunk[] chunks, string gas, double chance)
@@ -292,9 +295,9 @@ namespace Chem
                 {
                     int d2 = dx * dx + dy * dy;
                     if (d2 >= r2) continue;
-                    var c = LocateActive(x + dx, y + dy, out _, out _);
+                    var c = LocateActive(x + dx, y + dy, out var pch, out int pi);
                     if (c == null || c.Gas != null || IsBlocking(c)) continue;
-                    if (Rand() < chance * Math.Min(1.0, 2.0 * (r2 - d2) / r2)) AddGas(c, gas, 1);
+                    if (this.chance.Happens(ChanceSite.FogPatch, CellX(pch, pi), CellY(pch, pi), chance * Math.Min(1.0, 2.0 * (r2 - d2) / r2))) AddGas(c, gas, 1);
                 }
         }
 
@@ -314,15 +317,15 @@ namespace Chem
             foreach (var s in rows)
             {
                 var cells = s.Chunk.ActiveCells;
-                for (int i = s.Start; i < s.End; i++) MeltOn(cells[i], chance);
+                for (int i = s.Start; i < s.End; i++) MeltOn(cells[i], CellX(s.Chunk, i), CellY(s.Chunk, i), chance);
             }
         }
 
-        void MeltOn(Cell c, double chance)
+        void MeltOn(Cell c, int x, int y, double chance)
         {
             var w = Rules.Sim.Weather;
             if (c.Cover == null || (c.Cover != w.SnowCover && c.Cover != w.BankCover)) return;
-            if (Rand() >= chance) return;
+            if (!this.chance.Happens(ChanceSite.Melt, x, y, chance)) return;
             if (c.Cover == w.BankCover)
             {
                 c.Cover = w.SnowCover;
@@ -343,11 +346,11 @@ namespace Chem
             Apply(x, y, "lightning", 2, -1, false);
         }
 
-        bool Doused(Cell c)
+        bool Doused(Cell c, int x, int y)
         {
             int rain = Weather.Wet;
             if (rain == 0) return false;
-            if (Rand() >= Rules.Sim.Weather.DouseChance * rain / 100) return false;
+            if (!chance.Happens(ChanceSite.RainDouse, x, y, Rules.Sim.Weather.DouseChance * rain / 100)) return false;
             if (--c.Fire > 0) return false;
             AddGas(c, Rules.Sim.WaterBoils, 1);
             LogOnce("rain-douse", "The rain puts out a fire");

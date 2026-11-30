@@ -390,6 +390,19 @@ while it's active, beside an active chunk or drawn. At most
 `sim.streaming.packsPerTick` (2) pack a tick; 0 never packs. Packing changes
 memory only, never what happens, so these can be tuned freely.
 
+## Chance (`sim.chance`, D23)
+
+Every chance the world draws goes through the chance port (`Runtime/Chance.cs`), at a named **site**:
+`fire-spread`, `fire-smoke`, `cover-spread`, `raider-catch`, `react-chance`, `react-ticks`, `react-pick`,
+`gas-shed`, `gas-decay`, `gas-drift`, `gas-pick`, `storm`, `meteors`, `rain-fill`, `rain-dry`, `freeze`,
+`snow-cover`, `snow-bank`, `fog-patch`, `melt`, `rain-douse`, `strike-lands`, `scatter`, `attack`, `damage`,
+`hold-spawn`. `adapter` picks how all of them decide, and `sites` overrides one: `{ "adapter": "dice", "sites":
+{ "fire-spread": "counted" } }`. **dice** (the default, what we ship) is the world's seeded stream; **counted**
+draws nothing: a chance adds up per site and cell to a threshold ragged by place, cools after a while, and a roll
+is the dice' average rounded down; **deck** deals each site from a seeded deck (1,000 cards for a chance, n for a
+die or a choice), shuffled again when spent. The checks refuse an adapter or a site they don't know. Missing, it's
+all dice. The rules MCP's `tune` sets `chance.adapter` or `chance.sites.<site>`.
+
 ## Products (`sim.fire`, `sim.water`)
 
 What fire and water leave is data, never a name in code (`docs/design/primitives.md` P3):

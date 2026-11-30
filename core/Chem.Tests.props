@@ -30,7 +30,7 @@
     <ChemTestsShared Include="$(ChemTests)ChemistryTests.cs;$(ChemTests)BuiltWorlds.cs;$(ChemTests)NonParallelizable.cs" />
 
     <!-- The rule tables, mods, components, looks, the spell list and radial, a player's mods and stats. -->
-    <ChemTestsRules Include="$(ChemTests)ComponentTests.cs;$(ChemTests)DownedTests.cs;$(ChemTests)FaunaTests.cs;$(ChemTests)GameFoldersTests.cs;$(ChemTests)ItemTests.cs;$(ChemTests)LookTests.cs;$(ChemTests)ModFieldTests.cs;$(ChemTests)PlayerModsTests.cs;$(ChemTests)PlayerStatsTests.cs;$(ChemTests)RadialTests.cs;$(ChemTests)RuleSwitchTests.cs;$(ChemTests)SpellBalanceTests.cs;$(ChemTests)SpellListTests.cs" />
+    <ChemTestsRules Include="$(ChemTests)ChanceRulesTests.cs;$(ChemTests)ComponentTests.cs;$(ChemTests)DownedTests.cs;$(ChemTests)FaunaTests.cs;$(ChemTests)GameFoldersTests.cs;$(ChemTests)ItemTests.cs;$(ChemTests)LookTests.cs;$(ChemTests)ModFieldTests.cs;$(ChemTests)PlayerModsTests.cs;$(ChemTests)PlayerStatsTests.cs;$(ChemTests)RadialTests.cs;$(ChemTests)RuleSwitchTests.cs;$(ChemTests)SpellBalanceTests.cs;$(ChemTests)SpellListTests.cs" />
 
     <!-- The land alone: hills, chunk generation, world plans, themes, biomes, map files, the land's folders (LandFolders). -->
     <ChemTestsLand Include="$(ChemTests)Hills*.cs;$(ChemTests)Map*.cs;$(ChemTests)WorldPlan*.cs;$(ChemTests)Landmark*.cs;$(ChemTests)Biome*.cs" />
