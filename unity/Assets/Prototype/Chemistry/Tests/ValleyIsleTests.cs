@@ -80,8 +80,8 @@ namespace Chem.Tests
             cells = null;
         }
 
-        const uint PlanGolden = 0x9f61882au;
-        const uint ChunksGolden = 0x2f373303u;
+        const uint PlanGolden = 0xe09f3a64u;
+        const uint ChunksGolden = 0x7cedb923u;
 
         [Test]
         public void TheWorldFileSaysItsShape()
@@ -105,6 +105,9 @@ namespace Chem.Tests
                 if (edge) Assert.That(m.Plan.Band[i], Is.EqualTo(0), $"the margin at ({x}, {y}) is sea");
             }
             Assert.That(m.Plan.TemplateAt(m.Plan.Grid.Index(3, 3)).Id, Is.EqualTo("open-water"), "the south-east world square is open water");
+            Assert.That(m.Plan.Inputs.Valley.Sea[2], Is.False, "valleyLand reads the valley's south side as land");
+            foreach (var (x, y) in new[] { (1, 1), (2, 1), (3, 1), (1, 2), (3, 2), (1, 3), (2, 3) })
+                Assert.That(m.Plan.Band[m.Plan.Grid.Index(x, y)], Is.GreaterThan(0), $"({x}, {y}) is land: only the south-east world square is sea");
         }
 
         [Test]
@@ -154,6 +157,21 @@ namespace Chem.Tests
                 if (Land[k] >= ChunkGen.SeaLevel) nearest = Math.Min(nearest, Math.Min(Math.Min(x, y), Math.Min(w - 1 - x, h - 1 - y)));
             }
             return nearest;
+        }
+
+        [Test]
+        public void ItsGeneratedShoresAreSand()
+        {
+            Assert.That(Isle.Gen.Shores.Sand, Is.True);
+            var sandy = All.Where(c => Array.IndexOf(c.Cells, 's') >= 0).ToList();
+            int count = sandy.Sum(c => c.Cells.Count(ch => ch == 's'));
+            TestContext.Out.WriteLine($"SAND {count} cells in {sandy.Count} chunks");
+            Assert.That(count, Is.GreaterThan(10000));
+            Assert.That(sandy.Where(c => c.Pinned), Is.Empty, "the valley keeps its own cells");
+            foreach (var c in sandy)
+                for (int k = 0; k < c.Cells.Length; k++)
+                    if (c.Cells[k] == 's') Assert.That(c.Land[k], Is.GreaterThanOrEqualTo(ChunkGen.SeaLevel), $"chunk ({c.X}, {c.Y}) sand under the sea");
+            Assert.That(ChunkGenTests.Nine.Gen.Shores.Sand, Is.False, "a map that doesn't ask keeps its dirt shores");
         }
 
         [Test]

@@ -97,6 +97,16 @@ namespace Chem.Tests
             TestContext.Out.WriteLine($"ISLAND FILE {island.Bytes / 1048576.0:0.0} MB ({island.Bytes} bytes; the rows deflate to {Deflated(bytes) / 1048576.0:0.0} MB), " +
                 $"{things.Count} things; looks " + string.Join(", ", counts.Select(p => $"{p.Key} {p.Value * 100.0 / island.Looks.Length:0.0}%")));
             Assert.That(counts[IslandLook.Beach], Is.GreaterThan(0));
+            var rows = MapFile.ReadCells(dir).Split('\n');
+            int sand = 0, beach = 0;
+            for (int k = 0; k < w * h; k++)
+            {
+                if (rows[k / w][k % w] != 's') continue;
+                sand++;
+                if (island.Looks[k] == IslandLook.Beach || island.Looks[k] == IslandLook.Cliff) beach++;
+            }
+            Assert.That(sand, Is.GreaterThan(0));
+            Assert.That(beach, Is.EqualTo(sand), "sand is a beach (or a cliff where it's steep)");
         }
 
         static long Deflated(byte[] bytes)
