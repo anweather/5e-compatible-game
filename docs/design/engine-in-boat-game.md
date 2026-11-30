@@ -284,11 +284,22 @@ public interface IChance                       // in Chemistry, beside World
 - **Recommended:** one shared table of physical numbers per material (burn seconds, catch heat, heat out, damp hold,
   dry seconds), owned in our `rules/materials.json` as a `fire` block. The boat's `patches.json` takes the rows for
   its materials by name.
-- **Numbers that must agree:**
-  - **Burn time.** Our thatch burns 18 ticks (3 s) against their 15 s; our wooden bridge 3 s against plank 120 s.
-  - **What catches what.** Counted spread on cells uses `catchHeat / heatOut` from the same row, so a grass fire
-    reaches a hut wall at the hut's own pace.
-  - **Drying times.**
+- **Different burn rates are fine; they are different materials** (Andrew, 2026-11-29: "the wood on the boat may be
+  treated ... the wood on the island isn't and so it should burn faster. We can explain that type of mechanic based on
+  our rules"). A boat's plank is treated wood (tarred, pitched, seasoned); the island's wood is raw. They are two rows,
+  not one number to reconcile: the rules say why each burns as it does.
+  - So the shared table needs no common burn time. It needs **names that mean the same thing on both sides** (raw wood,
+    treated plank, thatch, grass, canvas) and **one meaning per field** (seconds or ticks, heat out, catch heat), so a
+    fire crossing from our grass to their hut uses the hut's own row.
+  - A treatment can be data too: a material's `treated` variant (or a reaction, e.g. pitch on wood) with its own
+    numbers, so "the dock's planks are tarred and hold out longer than the bridge" is a rule, not a fudge.
+- **What still has to agree:**
+  - **Units.** Our `fuel` is in ticks at 6 a second and `catch` is a chance a tick; theirs are seconds and heat. The
+    table states which, and the adapter converts.
+  - **What catches what across the seam.** Counted spread on cells uses the target's `catchHeat / heatOut`, so a grass
+    fire reaches a hut wall at the hut's own pace.
+  - **A shared row means the same on both sides:** thatch is the one material both games have today (our 3 s against
+    their 15 s): pick one, or split it into two named kinds.
 - **The names to share first:** thatch (both), wood/plank, logwall/woven wall, grass, canvas.
 
 **What to keep, and what to retire:**
@@ -440,7 +451,7 @@ Each phase is small, and each says where it is done and how it is proved.
 6. **Chemistry on the island in play** (boat). `IIslandShare` with the host adapter; reach from the players on the
    island; the boat's torch lights our grass; rain from their sky.
    *Proof:* a two-player run (`make/net.mjs`) showing the same hash on both, as X17's fire test does.
-7. **Patches meet cells** (both). The shared materials table and the 0.5 s beat: grass fire to a hut, and a bucket.
+7. **Patches meet cells** (both). The shared materials names and units (rates may differ per material: treated against raw wood) and the 0.5 s beat: grass fire to a hut, and a bucket.
    *Proof:* a test on each side pinning the shared numbers; a hut that catches from a grass front in its expected
    time. *Needs:* a boat ADR amending boat D38.
 8. **Things** (both). `IChemGround` in our view (our game unchanged: probe smoke); then items as loose things in
