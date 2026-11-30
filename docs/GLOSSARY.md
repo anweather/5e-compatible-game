@@ -269,6 +269,14 @@ touch them.
   (`PlanInputs.Held`), its valley is the bigger plan's, and its chunks, known chunks, spawns and far landmarks are its
   own generator's, moved (`PinnedSquare.Inner`). The land round it meets its rim as round a pinned square.
 
+**Sea margin**
+: The ring of open-sea world squares a plan keeps outside a generated map that doesn't wrap. By default it is only a
+  column to the west and a row to the south, and the valley sits in the map's south-west world square. A world file's
+  `"margin": "all"` (`PlanInputs.MarginAll`) puts it on all four sides. The pinned valley then stands in the world
+  square its `pinned` entry names (`PlanInputs.ValleyAt`), and every coast facing the margin takes the deepest shore
+  class, so the land stays more than a chunk in from the map's edges: an island (the valley isle,
+  `world/maps/valley-isle`).
+
 **Forced square**
 : A world square whose template a world file sets instead of the solve (`generated.forced`: a picture of the map, a
   character a world square, and a legend of templates and bands; `PlanInputs.Forced`): the sea's open water, the
