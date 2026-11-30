@@ -39,18 +39,26 @@ namespace Chem
         public List<string> PlaceIds = new List<string>();
     }
 
+    public sealed class ShoreStyle
+    {
+        public const int SandCells = 14;
+        public bool Sand;
+        public int Round;
+    }
+
     public sealed partial class ChunkGen
     {
         public const int Version = 8;
         public const int Size = WorldPlan.ChunkCells, Square = WorldPlan.SquareCells;
 
         const byte MarkRoad = 1, MarkBare = 2, MarkClear = 3;
-        internal const char Grass = ',', Dirt = '.', Stone = '#', Tree = 'T', Brush = '"', Pond = 'w', Stream = 'r', Rock = '^', Scree = ':';
+        internal const char Sand = 's', Grass = ',', Dirt = '.', Stone = '#', Tree = 'T', Brush = '"', Pond = 'w', Stream = 'r', Rock = '^', Scree = ':';
 
         public readonly WorldPlan Plan;
         public readonly int OriginX, OriginY, SquaresW, SquaresH;
         public readonly bool WrapX;
         public readonly PinnedSquare Pinned;
+        public readonly ShoreStyle Shores;
         public readonly BiomeField Field;
         readonly BiomeTable table;
         readonly int seed;
@@ -68,6 +76,7 @@ namespace Chem
         public ChunkGen(WorldPlan plan, BiomeTable biomes, PinnedSquare pinned, int originX, int originY, int w, int h)
         {
             Plan = plan;
+            Shores = plan.Inputs.Shores;
             Pinned = pinned;
             OriginX = originX;
             OriginY = originY;
@@ -284,14 +293,15 @@ namespace Chem
         char CellOf(int x, int y, int h, byte wet, byte mark, int slope, BiomeBlend b)
         {
             bool road = mark == MarkRoad, bare = mark == MarkBare;
-            if (wet == WetSea) return h < SeaLevel ? Pond : Dirt;
+            char shore = Shores.Sand && h >= SeaLevel ? Sand : Dirt;
+            if (wet == WetSea) return h < SeaLevel ? Pond : shore;
             if (wet == WetRiver) return Stream;
             if (wet == WetLake) return Pond;
             if (road) return Dirt;
             if (bare) return Stone;
             if (mark == MarkClear) return Grass;
             if (slope >= SteepUnits) return Dirt;
-            if (wet == WetShore) return Dirt;
+            if (wet == WetShore) return shore;
             long trees = 0, brush = 0, dirt = 0;
             for (int s = 0; s < 4; s++)
             {

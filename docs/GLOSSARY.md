@@ -277,6 +277,17 @@ touch them.
   class, so the land stays more than a chunk in from the map's edges: an island (the valley isle,
   `world/maps/valley-isle`).
 
+**Sand shore / round coasts**
+: A world file's `"shore"` (`ShoreStyle`, on `PlanInputs.Shores`). `"sand": true` makes a generated coast sand
+  (the cell `s`, the terrain `sand`) for 14 cells in from the shore, where it would be dirt for 5. `"round": <cells>`
+  rounds a world square's outer corners where two of its sides face the sea, over that many cells. Maps that don't
+  set it keep their dirt shores and square corners. The pinned valley keeps its own cells either way.
+
+**Valley land**
+: A world file's `"valleyLand"` (`{ "s": "low" }`): it reads a side of the pinned valley as land of that band, where
+  its own land would read it as sea (`ValleySides`, more than half the side's slots under the sea). The world square
+  beyond that side is then land, not forced sea (the valley isle's south side, so the island wraps the valley's bay).
+
 **Forced square**
 : A world square whose template a world file sets instead of the solve (`generated.forced`: a picture of the map, a
   character a world square, and a legend of templates and bands; `PlanInputs.Forced`): the sea's open water, the

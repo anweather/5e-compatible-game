@@ -116,6 +116,7 @@ namespace Chem
             table = biomes ?? throw new ArgumentNullException(nameof(biomes));
             if (table.IndexOf(hills.Biome) < 0) throw new FormatException($"{MapFile.FileName}: the hills' biome {hills.Biome} isn't in {BiomeTable.FileName}");
             this.seed = seed;
+            Shores = new ShoreStyle();
             SquaresW = w;
             SquaresH = h;
             WrapX = true;

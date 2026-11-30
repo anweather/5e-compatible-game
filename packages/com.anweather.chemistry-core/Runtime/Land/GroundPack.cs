@@ -25,6 +25,17 @@ namespace Chem
         public byte[] Paint;
         public byte[] Details;
         public GroundTree[] Trees;
+
+        public float SurfaceAt(float x, float z)
+        {
+            int last = Resolution - 1;
+            float u = Math.Max(0f, Math.Min(last, x * last)), v = Math.Max(0f, Math.Min(last, z * last));
+            int u0 = Math.Min(last - 1, (int)u), v0 = Math.Min(last - 1, (int)v);
+            float fu = u - u0, fv = v - v0;
+            float H(int a, int b) => Heights[b * Resolution + a] / (float)GroundPack.HeightSteps;
+            float south = H(u0, v0) + (H(u0 + 1, v0) - H(u0, v0)) * fu, north = H(u0, v0 + 1) + (H(u0 + 1, v0 + 1) - H(u0, v0 + 1)) * fu;
+            return south + (north - south) * fv;
+        }
     }
 
     public sealed class GroundPack

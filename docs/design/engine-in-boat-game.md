@@ -383,7 +383,7 @@ What the boat's adapter reads (phase 5). Our side writes it from a baked map (`C
   - **Sea** is the still water joined to the map's edge. Other still water is a **Lake**, and a river cell is a
     **River**.
   - **Cliff** is ground that steps 10 units (1.25 m) or more to a neighbour.
-  - **Beach** is dry ground (not rock, trees or building) no more than 2 m above the sea and within 12 cells (18 m)
+  - **Beach** is sand (the cell `s`), or dry ground (not rock, trees or building) no more than 2 m above the sea and within 12 cells (18 m)
     of it.
   - **High** is rock, or ground 60 m up or more. **Mid** is ground from 20 m up. **Low** is the rest.
   - **Road** and **Field** aren't made yet. Our roads are dirt cells, and the bake doesn't mark them.
@@ -523,6 +523,22 @@ Each phase is small, and each says where it is done and how it is proved.
    - The generated shore strip stays dirt. A sand cell would be a new legend character for every reader of
      `cells.txt`, so it isn't cheap. The island file calls low dry ground by the sea a beach whatever its cell.
    - Not yet seen in our Editor.
+   **The shape and sand (2026-11-29, branch `isle-shape`):**
+   - **Why the south square was sea:** the valley's land reads its south side as sea (`ValleySides.Read`: 5 of the
+     9 slots, more than half), so `LayBands` forces the square beyond it to sea. `"valleyLand": { "s": "low" }` reads
+     that side as low land instead, and only the forced south-east square is sea. The island now wraps the bay.
+   - With all eight squares round the valley land, the 3-square no-copy rule leaves the solve nothing. Its search
+     falls back to fillers everywhere, the valley's own square included. Setting the north-west (lakeland) and
+     north-east (saltpan) squares lets it finish. It spends its whole budget, 3,001 steps, and nothing is missed.
+     With only the north-west set, a village row stood in a river, which MapCheck caught.
+   - **Round corners:** `"shore": { "round": 200 }`. Where two sides of a square face the sea, the shore distance
+     near the corner is the distance to a 200-cell arc (`ChunkGen.Rounded`), not the nearer side's. It is cheap, a
+     square root per corner per cell. The long sides keep the plan's wobble.
+   - **Sand:** `"shore": { "sand": true }`. Generated coasts are `s` cells (the `sand` terrain already in
+     `rules/materials.json`) for 14 cells in from the shore. `BakedSource.Legend` maps `s` to sand, and the view
+     draws sand through `CellPaint`. The island file calls sand Beach (Cliff where it's steep).
+   - The valley isle's goldens moved: the plan to 0xe09f3a64 and the chunks to 0x7cedb923. Land share is 61%.
+     Landing: 86 of 120 bearings pass, and the valley's south-east beach still lands at 135°.
 5. **The island in the boat's sea** (boat). The `IIslandSource` and `IMadeGround` adapter over the baked rows; the
    island pinned in a square; the landing check over it.
    *Proof:* a boat `core/` test of `Shape` at known cells against our heights; a picture from a build, sailing in to

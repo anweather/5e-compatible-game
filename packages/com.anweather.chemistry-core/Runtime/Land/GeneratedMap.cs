@@ -109,6 +109,7 @@ namespace Chem
             {
                 pinned = ReadPinned(m.PinnedDir);
                 var sides = ValleySides.Read(pinned.Land, WorldPlan.SquareCells, valleyMap.SeaLevel, 0.125, lib);
+                LandSides(o["valleyLand"] as JObject, sides, lib);
                 inputs = PlanInputs.For(m.Seed, m.SquaresW, landRows, m.Wrap, sides);
                 inputs.ValleySpawn = valleyMap.Spawn;
                 if (m.MarginAll)
@@ -120,6 +121,7 @@ namespace Chem
             if (o["musts"] is JArray musts) inputs.Musts.AddRange(musts.Select(x => (string)x));
             if (o["towns"] != null) inputs.Towns = (int)o["towns"];
             inputs.Sketch = WorldSketch.Read(o["sketch"]);
+            inputs.Shores = ShoreOf(o["shore"] as JObject);
             ReadForced(o["forced"] as JObject, inputs, lib, m);
             m.Plan = WorldPlan.Solve(inputs, lib);
             m.PinnedName = valleyMap.Name;
@@ -178,6 +180,29 @@ namespace Chem
                         throw new FormatException($"{MapFile.FileName}: \"forced\" asks {what}, a band {id} doesn't come in");
                     inputs.Forced[(x + ox, y + oy)] = new ForcedSquare { Template = id, Band = band };
                 }
+        }
+
+        static readonly string[] SideNames = { "n", "e", "s", "w" };
+
+        static void LandSides(JObject land, ValleySides sides, SquareLibrary lib)
+        {
+            if (land == null) return;
+            foreach (var p in land.Properties())
+            {
+                int s = Array.IndexOf(SideNames, p.Name), band = Array.IndexOf(lib.BandIds, (string)p.Value);
+                if (s < 0 || band < 1 || band >= lib.Lands)
+                    throw new FormatException($"{MapFile.FileName}: valleyLand \"{p.Name}\": \"{p.Value}\" isn't a side (n, e, s, w) and a land band");
+                sides.Sea[s] = false;
+                sides.Band[s] = band;
+            }
+        }
+
+        static ShoreStyle ShoreOf(JObject shore)
+        {
+            if (shore == null) return new ShoreStyle();
+            var style = new ShoreStyle { Sand = (bool?)shore["sand"] ?? false, Round = (int?)shore["round"] ?? 0 };
+            if (style.Round < 0 || style.Round > WorldPlan.SquareCells / 2) throw new FormatException($"{MapFile.FileName}: shore \"round\" {style.Round} isn't 0 to {WorldPlan.SquareCells / 2} cells");
+            return style;
         }
 
         public const string MarginEverySide = "all";

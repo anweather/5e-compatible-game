@@ -159,7 +159,7 @@ namespace Chem
             }
             g = Math.Max(g, shoreLand);
             if (shore < ShoreRamp * One) g = shoreLand + (g - shoreLand) * BiomeMath.Smoothstep(shore / ShoreRamp) / One;
-            if (shore < BeachCells * One) wet = WetShore;
+            if (shore < (Shores.Sand ? ShoreStyle.SandCells : BeachCells) * One) wet = WetShore;
             foreach (var s in near)
             {
                 if (!s.River) continue;
@@ -445,6 +445,7 @@ namespace Chem
             int lx = px - sx * Square, ly = py - sy * Square;
             Span<int> from = stackalloc int[] { ly, Square - 1 - lx, Square - 1 - ly, lx };
             Span<int> along = stackalloc int[] { lx, ly, lx, ly };
+            Span<long> side = stackalloc long[4];
             long best = long.MaxValue / 4;
             for (int s = 0; s < 4; s++)
             {
@@ -452,14 +453,29 @@ namespace Chem
                 int t = along[s];
                 long bow = 4L * t * (Square - t) * One / ((long)Square * Square);
                 long wobble = BiomeMath.Centred(seed, SaltShore + i * 4 + s, (long)t * One, 0, 96) * bow / One * c.Depth[s] * 42 / 100;
-                best = Math.Min(best, (long)(from[s] - c.Depth[s]) * One - wobble);
+                side[s] = (long)(from[s] - c.Depth[s]) * One - wobble;
+                best = Math.Min(best, side[s]);
             }
+            if (Shores.Round > 0) best = Math.Min(best, Rounded(c, side));
             for (int k = 0; k < 4; k++)
             {
                 if (c.Notch[k] == 0) continue;
                 int a = PlanGrid.CornerSides[k][0], b = PlanGrid.CornerSides[k][1];
                 long r = BiomeMath.Sqrt(((long)from[a] * from[a] + (long)from[b] * from[b]) * One * One);
                 best = Math.Min(best, r - (long)c.Notch[k] * One);
+            }
+            return best;
+        }
+
+        long Rounded(SquareCoast c, Span<long> side)
+        {
+            long r = Shores.Round * One, best = long.MaxValue / 4;
+            for (int k = 0; k < 4; k++)
+            {
+                int a = PlanGrid.CornerSides[k][0], b = PlanGrid.CornerSides[k][1];
+                if (!c.Open[a] || !c.Open[b] || side[a] >= r || side[b] >= r) continue;
+                long da = r - side[a], db = r - side[b];
+                best = Math.Min(best, r - BiomeMath.Sqrt(da * da + db * db));
             }
             return best;
         }
