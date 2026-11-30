@@ -97,6 +97,9 @@ namespace Chem.Tests
             Assert.That(save, Does.Contain("\"chance\""));
             var loaded = World.Load(save, rules, source);
             Assert.That(loaded.ChanceHash(), Is.EqualTo(straight.ChanceHash()), "the load comes back to the same chance");
+            var snapshot = JoinSnapshot.Parse(JoinSnapshot.Take(straight, source, RuleSet.Plain(rules)).Text());
+            var (joined, _) = snapshot.Join(rules, source);
+            Assert.That(JoinSnapshot.ChecksumOf(joined), Is.EqualTo(JoinSnapshot.ChecksumOf(straight)), "a late joiner comes to the same checksum, chance and all");
             for (int t = 0; t < 40; t++)
             {
                 straight.Step();
@@ -185,6 +188,40 @@ namespace Chem.Tests
             for (int i = 0; i < 500; i++) seen[w.Chance.Below(ChanceSite.GasPick, 0, 0, 5)]++;
             Assert.That(seen, Has.All.InRange(95, 105), "each of five choices about a fifth of the time");
             Assert.That(w.RngState, Is.EqualTo(9u), "nothing drawn");
+        }
+
+        [Test]
+        public void DeckFireSpreadGolden()
+        {
+            var rules = Under("deck");
+            Assert.That(rules.Fingerprint, Is.Not.EqualTo(Under("counted").Fingerprint));
+            Assert.That(Run(rules, 90), Is.EqualTo("623d0eef 3ac01bf9 5 694"), "the golden; the stream is never drawn");
+        }
+
+        [Test]
+        public void DeckIsTheSameTwiceAndOnAnotherThread()
+        {
+            var rules = Under("deck");
+            string once = Run(rules, 60);
+            Assert.That(Run(rules, 60), Is.EqualTo(once));
+            Assert.That(OnAnotherThread(() => Run(rules, 60)), Is.EqualTo(once));
+        }
+
+        [Test]
+        public void DeckSavesAndLoadsMidRun() => SavesMidRun(Under("deck"));
+
+        [Test]
+        public void OverADeckTheShareIsExact()
+        {
+            var w = new World(Under("deck"), 8, 8, 9, "dirt");
+            int happened = 0;
+            for (int i = 0; i < DeckChance.HappensCards * 2; i++)
+                if (w.Chance.Happens(ChanceSite.FireSpread, i % 8, 0, 0.35)) happened++;
+            Assert.That(happened, Is.EqualTo(700), "350 in each deck of 1,000");
+            var faces = new int[21];
+            for (int i = 0; i < 40; i++) faces[w.Chance.Roll(ChanceSite.Attack, 1, 20)]++;
+            Assert.That(faces.Skip(1), Has.All.EqualTo(2), "two decks of a d20: each face twice");
+            Assert.That(w.RngState, Is.EqualTo(9u), "nothing drawn from the stream");
         }
     }
 }

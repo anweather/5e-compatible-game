@@ -1,9 +1,10 @@
 // The chance port (D23, docs/design/engine-in-boat-game.md section 1): the one door the world's shared state draws
 // chance through. Each chance site is an integer id with a rules name (sim.json "chance": "sites"), and the rules pick
-// an adapter for each: dice (the world's seeded stream, World.Rand, as the core always drew), or counted (no draw: a
-// chance adds up per site and cell, ChanceCounted.cs). Missing, the block means dice for every site. The world holds
-// one ChanceRouter, which sends each site's draw to its adapter. Every adapter is the same on every peer: its state is
-// saved ("chance", only when an adapter has some; "rng" stays the dice's), and is the checksum's "chance" part.
+// an adapter for each: dice (the world's seeded stream, World.Rand, as the core always drew), counted (no draw: a
+// chance adds up per site and cell, ChanceCounted.cs) or deck (a seeded deck per site, ChanceDeck.cs). Missing, the
+// block means dice for every site. The world holds one ChanceRouter, which sends each site's draw to its adapter.
+// Every adapter is the same on every peer: its state is saved ("chance", only when an adapter has some; "rng" stays the
+// dice's), and is the checksum's "chance" part.
 // A site's grace is how many ticks its counts wait after their last add before they cool (counted only): none for fire
 // spread, which is heat; -1 for a site with no cell, whose count never cools.
 using System;
@@ -73,9 +74,9 @@ namespace Chem
 
     public sealed class ChanceParams
     {
-        public const string Dice = "dice", Counted = "counted";
+        public const string Dice = "dice", Counted = "counted", Deck = "deck";
 
-        static readonly string[] AdapterNames = { Dice, Counted };
+        static readonly string[] AdapterNames = { Dice, Counted, Deck };
 
         public static IReadOnlyList<string> Adapters => AdapterNames;
 
@@ -145,7 +146,7 @@ namespace Chem
         internal ChanceRouter(World world)
         {
             this.world = world;
-            adapters = new IChance[] { new DiceChance(world), new CountedChance(world) };
+            adapters = new IChance[] { new DiceChance(world), new CountedChance(world), new DeckChance(world) };
         }
 
         public string Name => "router";
