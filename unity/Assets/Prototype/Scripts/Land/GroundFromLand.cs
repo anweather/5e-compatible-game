@@ -237,12 +237,12 @@ public static class GroundFromLand
         {
             var (u, v) = s.Layout.WorldCell(c.x, c.y);
             var spot = Spot(seed, c.x, c.y, kinds);
-            var (i, j, sx, sz) = s.Layout.CellSample(c.x, c.y);
+            float x = (u - chunk.I * TerrainGrid.ChunkCells + spot.Inset) / TerrainGrid.ChunkCells, z = (v - chunk.J * TerrainGrid.ChunkCells + spot.Across) / TerrainGrid.ChunkCells;
             return new GroundTree
             {
-                X = (u - chunk.I * TerrainGrid.ChunkCells + spot.Inset) / TerrainGrid.ChunkCells,
-                Y = chunk.Heights[sz * chunk.Resolution + sx] / (float)GroundPack.HeightSteps,
-                Z = (v - chunk.J * TerrainGrid.ChunkCells + spot.Across) / TerrainGrid.ChunkCells,
+                X = x,
+                Y = chunk.SurfaceAt(x, z),
+                Z = z,
                 Width = spot.Size,
                 Height = spot.Size,
                 Rotation = spot.Rotation,

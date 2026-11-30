@@ -175,6 +175,48 @@ namespace Chem.Tests
         }
 
         [Test]
+        public void EveryTreeIsSeatedOnTheGroundAtItsTrunk()
+        {
+            int w = Isle.Gen.CellsW, h = Isle.Gen.CellsH, trees = 0;
+            double worstNew = 0, worstOld = 0;
+            string oldAt = "-";
+            for (int y = 1; y < h - 1; y++)
+                for (int x = 0; x < w - 1; x++)
+                {
+                    if (Cells[y * w + x] != 'T' || Isle.Gen.IsPinned(x / ChunkGen.Size, y / ChunkGen.Size)) continue;
+                    trees++;
+                    var (n, e) = (Land[(y - 1) * w + x], Land[y * w + x + 1]);
+                    int here = Land[y * w + x], ne = Land[(y - 1) * w + x + 1];
+                    var quad = new GroundChunk { Resolution = 2, Heights = new[] { Step(here), Step(e), Step(n), Step(ne) } };
+                    for (float fx = 0.2f; fx <= 0.81f; fx += 0.1f)
+                        for (float fz = 0.2f; fz <= 0.81f; fz += 0.1f)
+                        {
+                            double ground = Triangles(here, e, n, ne, fx, fz, true);
+                            double other = Triangles(here, e, n, ne, fx, fz, false);
+                            double seat = Metres(quad.SurfaceAt(fx, fz)), was = here * 0.125;
+                            worstNew = Math.Max(worstNew, Math.Max(Math.Abs(seat - ground), Math.Abs(seat - other)));
+                            double off = Math.Max(Math.Abs(was - ground), Math.Abs(was - other));
+                            if (off > worstOld) (worstOld, oldAt) = (off, $"({x}, {y})");
+                        }
+                }
+            TestContext.Out.WriteLine($"TREES {trees} generated trees: seated on the ground at the trunk, at most {worstNew:0.00} m off; at their cell's own sample they'd be up to {worstOld:0.00} m off, at {oldAt}");
+            Assert.That(trees, Is.GreaterThan(1000));
+            Assert.That(worstNew, Is.LessThanOrEqualTo(0.5), "a tree more than 0.5 m off the ground at its trunk");
+        }
+
+        const float HeightsFrom = -1000f;
+
+        static ushort Step(int units) => (ushort)((units - HeightsFrom) * 10);
+
+        static double Metres(float surface) => (surface * GroundPack.HeightSteps / 10 + HeightsFrom) * 0.125;
+
+        static double Triangles(int a, int b, int c, int d, float fx, float fz, bool rising)
+        {
+            if (rising) return 0.125 * (fx >= fz ? a + (b - a) * fx + (d - b) * fz : a + (c - a) * fz + (d - c) * fx);
+            return 0.125 * (fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz));
+        }
+
+        [Test]
         public void TheValleysChunksAreItsOwnMoved()
         {
             string valley = Path.Combine(LandmarkIntentTests.GameWorldDir(), "maps", "valley");
