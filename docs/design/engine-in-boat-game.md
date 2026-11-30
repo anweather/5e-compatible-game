@@ -416,6 +416,27 @@ Each phase is small, and each says where it is done and how it is proved.
    it.
    *Proof:* `dotnet test core -s core/sweep.runsettings` with every golden unchanged, `RngState` included. Then the
    counted and deck adapters, each with a new golden and a same-hash-twice test. Ours D23, the ADR.
+   **As built (2026-11-29, D23, branch `chance-port`):**
+   - `IChance`, `ChanceSite` (26 sites, hyphenated rules names: `fire-spread`, not `fire.spread`, so a site is one
+     key in a sim path), `ChanceRouter` (`World.Chance`) in `Runtime/Chance.cs`. All 36 draws go through it (the
+     table's 34 rows count the freeze's two draws and the strike's two as one each); a re-grep found no other.
+     `World.Roll` is gone; `World.Rand` stays as the dice' stream.
+   - Dice: every golden, `RngState` and `"rng"` unchanged. The checksum and the hash window gain a `chance` part
+     (the dice' `RngState`, then any other adapter's state).
+   - `sim.json` `"chance": { "adapter": "dice", "sites": {} }`; `Rules.Check` refuses a bad adapter, site or shape;
+     `tune` takes `chance.adapter` and `chance.sites.<site>`.
+   - Counted (`ChanceCounted.cs`): units of 1/65,536; a threshold 1/8 ragged by `Hash4`; a count cools after a grace
+     (0 ticks for fire spread, 120 for the others, never for the storm's and meteors', which have no cell) by a
+     quarter and one a tick, worked out lazily; cold counts dropped every 64 ticks. `Below` and `Unit` are a Weyl
+     sequence per site, even and odd calls on the R2 pair, so a choice is dealt round fairly and paired draws (a
+     scatter's cell, where a strike lands) don't fall on a line. Separate sparse state, one table for the world:
+     `Cell.Rare.Heat` is taken (a cell's heat, 28 uses), and the counts aren't packed with an inactive chunk yet.
+   - Deck (`ChanceDeck.cs`): 1,000 cards for `Happens` (not 100: rain's 0.006 needs a thousandth), n for a die or a
+     choice, 4,096 for `Unit`; Fisher-Yates by `Hash4(seed, site, size, deck number)`; state is the deck number and
+     place.
+   - On the test meadow at 90 ticks, dice burn 989 cells, deck 694 and counted 189: counted fire spreads at the
+     average pace, without the lucky paths that lead a random front, so the boat game will want its own spread
+     numbers under it.
 2. **A package the boat can vendor** (ours). Drop `Prototype.Analyzers` from the two asmdefs (or make it optional),
    and tag a version.
    *Proof:* our CI and the Editor build unchanged; a scratch net8 project outside both repos compiles the two
