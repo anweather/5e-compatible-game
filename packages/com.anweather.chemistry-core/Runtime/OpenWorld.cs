@@ -105,7 +105,7 @@ namespace Chem
 
         (int x, int y) AnyCell()
         {
-            double a = Rand(), b = Rand();
+            double a = chance.Unit(ChanceSite.StrikeLands), b = chance.Unit(ChanceSite.StrikeLands);
             if (!IsOpen) return ((int)(a * W), (int)(b * H));
             var all = ChunksInOrder;
             if (all.Length == 0) return (0, 0);

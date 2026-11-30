@@ -268,7 +268,7 @@ namespace Chem
                 RaiseBarricades(p);
                 PickForTheLate();
             }
-            var (x, y) = spawner.Cells[(int)(world.Rand() * spawner.Cells.Count)];
+            var (x, y) = spawner.Cells[world.Chance.Below(ChanceSite.HoldSpawn, 0, 0, spawner.Cells.Count)];
             int hp = def.Hp + (p.HpPerWave + (boss ? p.BossHpPerWave : 0)) * (h.Wave - 1);
             var r = world.SpawnRaider(kind, x, y, boss ? hp * ByPeers(p.BossPeerHealth, h.Peers) / 100 : hp);
             if (r == null) return;
@@ -421,13 +421,13 @@ namespace Chem
             var foe = world.Stands.Values.FirstOrDefault(w => !w.Down && InReach(r.X, r.Y, w.X, w.Y, s.Reach) && (Flying(r, def) || !world.IsBlocking(world.At(w.X, w.Y))));
             if (foe == null) return false;
             var wizard = world.Rules.Entity(World.WizardEntity);
-            int roll = 1 + (int)(world.Rand() * 20), total = roll + World.Modifier(def.Str) + s.Proficiency;
+            int roll = world.Chance.Roll(ChanceSite.Attack, 1, 20), total = roll + World.Modifier(def.Str) + s.Proficiency;
             bool hit = roll == 20 || (roll != 1 && total >= (wizard != null ? wizard.Ac : EntityDef.DefaultScore));
             var result = new StrikeHit { Tick = world.Tick, Attacker = def.Name, TargetPlayer = foe.Player, Roll = roll, Total = total, Hit = hit, ToX = foe.X, ToY = foe.Y };
             world.StrikeHits.Add(result);
             r.Wait = def.Raider.AttackEvery;
             if (!hit) return true;
-            result.Damage = Math.Max(1, Harder(world.Roll(dice) + World.Modifier(def.Str), r));
+            result.Damage = Math.Max(1, Harder(world.Chance.Roll(ChanceSite.Damage, dice) + World.Modifier(def.Str), r));
             foe.Hp = Math.Max(0, foe.Hp - result.Damage);
             world.AddLog($"The {def.Name.ToLowerInvariant()} hits {foe.Player}: {result.Damage} damage", LogKind.Hurt);
             if (!foe.Down) return true;
@@ -447,7 +447,7 @@ namespace Chem
             var dice = def.Raider?.AttackDice;
             if (dice == null || dice.Length != 2 || !InReach(r.X, r.Y, Site.Heart.x, Site.Heart.y, 1)) return false;
             r.Wait = def.Raider.AttackEvery;
-            State.Health -= Harder(world.Roll(dice), r);
+            State.Health -= Harder(world.Chance.Roll(ChanceSite.Damage, dice), r);
             world.LogOnce("heart#" + r.Id.ToString(CultureInfo.InvariantCulture), $"The {def.Name.ToLowerInvariant()} is at the keep!", LogKind.Hurt);
             if (State.Health <= 0) EndRun();
             return true;

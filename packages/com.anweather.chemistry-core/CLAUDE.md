@@ -65,10 +65,18 @@ core's public members (no `InternalsVisibleTo` for it; `Chem.Play`, older, still
   `core/Chem.Play.Dragon` compile these same files as
   netstandard2.1 with **C# 9** (Unity's limit), so no newer syntax.
 - **Deterministic everywhere** (lockstep, D3/D4): integer state, all
-  randomness from the world's seeded generator, no mutable statics, no
+  chance through the chance port (D23, `Chance.cs`), no mutable statics, no
   culture-dependent string calls, ordered iteration (`Step` visits active
   chunks as row segments in world row-major order, never the store's
   order).
+- **Chance only through the port (D23).** A draw in shared state is
+  `World.Chance.Happens / Below / Roll / Unit` at a `ChanceSite`, never
+  `World.Rand()` (that is the dice adapter's stream) or `System.Random`. A new
+  place that draws is a new site: an enum value and a name in `ChanceSites`,
+  appended. The rules pick each site's adapter (`sim.json` `chance`: dice,
+  counted or deck); dice keep the old stream draw for draw, so `RngState` and
+  the goldens stay put. Counted and deck state is saved under `"chance"` and
+  is the checksum's `chance` part.
 - **Ported from the TS sandbox** (`sandbox/src/*.ts`), which is now frozen
   (J-042). File headers say which TS file each one came from. A behaviour
   change goes here only, with a C# golden (`World.CellHash`, FNV-1a, in

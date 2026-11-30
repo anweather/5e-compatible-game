@@ -74,7 +74,7 @@ namespace Chem
             var m = def.MaterialDef;
             if (status != "burning" || m == null || !m.Burns) return ticks;
             double dryness = r.StatusOf("wet") > 0 ? 1 - m.Dampens : 1;
-            if (world.Rand() >= m.Flammability * dryness) return 0;
+            if (!world.Chance.Happens(ChanceSite.RaiderCatch, r.X, r.Y, m.Flammability * dryness)) return 0;
             return World.DampFuel(m.Fuel ?? ticks, dryness);
         }
 
@@ -172,7 +172,7 @@ namespace Chem
                 return db != da ? db.CompareTo(da) : a.Id.CompareTo(b.Id);
             });
             foreach (var r in hit)
-                if (s.Damage.Length == 2) DamageRaider(r, world.Roll(s.Damage), s.Name.ToLowerInvariant(), s.Element);
+                if (s.Damage.Length == 2) DamageRaider(r, world.Chance.Roll(ChanceSite.Damage, s.Damage), s.Name.ToLowerInvariant(), s.Element);
         }
 
         internal void LandOnRaider(SpellDef s, int cx, int cy)
@@ -184,11 +184,11 @@ namespace Chem
             if (def.Creature)
             {
                 int mul = s.Element == "lightning" ? ApplyRaiderElement(r, "lightning", false) : 1;
-                DamageRaider(r, world.Roll(s.Damage) * mul, s.Name.ToLowerInvariant(), s.Element);
+                DamageRaider(r, world.Chance.Roll(ChanceSite.Damage, s.Damage) * mul, s.Name.ToLowerInvariant(), s.Element);
             }
             else if (s.Element == "fire" && def.Flammable)
             {
-                DamageRaider(r, world.Roll(s.Damage), "fire", "fire");
+                DamageRaider(r, world.Chance.Roll(ChanceSite.Damage, s.Damage), "fire", "fire");
             }
         }
 
@@ -278,7 +278,7 @@ namespace Chem
         {
             if (!world.Rules.Entity(r.Kind).Creature) return;
             var cv = world.CoverOf(c);
-            if (cv != null && cv.Damage.Length == 2) DamageRaider(r, world.Roll(cv.Damage), cv.Name.ToLowerInvariant(), null);
+            if (cv != null && cv.Damage.Length == 2) DamageRaider(r, world.Chance.Roll(ChanceSite.Damage, cv.Damage), cv.Name.ToLowerInvariant(), null);
             double speed = world.WalkSpeed(c);
             if (speed > 0 && speed < 1 && r.Alive)
                 r.Status["snagged"] = Math.Max(r.StatusOf("snagged"), (int)Math.Floor(world.Rules.Sim.TicksPerSecond * (1 / speed - 1) + 0.5));

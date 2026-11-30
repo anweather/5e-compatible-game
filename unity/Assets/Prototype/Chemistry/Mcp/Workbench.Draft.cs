@@ -214,12 +214,15 @@ namespace Chem.Mcp
             return $"with the hands: {attune} in the spell list (Tab, or the d-pad's down), then {both[gesture]}, which merges them";
         }
 
+        const string ChanceSitesPath = "chance.sites.";
+
         public Draft Tune(string draftId, string param, string value)
         {
             param = Required(param, "parameter");
             var bound = Budgets.SimBounds.Where(b => b.path == param).Select(b => ((double, double)?)(b.min, b.max)).FirstOrDefault();
             var current = Raw["sim"].SelectToken(param);
-            if (current == null && bound == null) throw new RulesToolException($"sim has no parameter {param}; list sim to see them.");
+            bool site = param.StartsWith(ChanceSitesPath, System.StringComparison.Ordinal) && ChanceSites.TryParse(param.Substring(ChanceSitesPath.Length), out _);
+            if (current == null && bound == null && !site) throw new RulesToolException($"sim has no parameter {param}; list sim to see them.");
             if (current is JObject group) throw new RulesToolException($"sim {param} is a group of parameters; tune one of them, such as {param}.{group.Properties().First().Name}.");
             var v = Value(Required(DragonValue(param, value), "value"));
             bool numeric = v.Type == JTokenType.Integer || v.Type == JTokenType.Float;

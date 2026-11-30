@@ -17,7 +17,7 @@ namespace Chem
             string beforeCover = CoverName(c), beforeTerrain = TerrainOf(c).Name.ToLowerInvariant();
             foreach (var rule in Rules.CellRulesFor(element))
             {
-                if (!Applies(c, rule.If, power)) continue;
+                if (!Applies(c, x, y, rule.If, power)) continue;
                 bool changed = rule.Do.Count == 0;
                 foreach (var eff in rule.Do) changed = RunEffect(x, y, c, eff, power, dir, element) || changed;
                 if (changed && rule.Log != null && (direct || rule.Notable))
@@ -184,12 +184,12 @@ namespace Chem
             return !(cond.Hot.HasValue && (c.Heat > 0) != cond.Hot.Value);
         }
 
-        bool Applies(Cell c, CellCond cond, int power)
+        bool Applies(Cell c, int x, int y, CellCond cond, int power)
         {
             if (cond == null) return true;
             if (!Matches(c, cond)) return false;
             if (cond.Power.HasValue && power < cond.Power.Value) return false;
-            return !cond.Chance.HasValue || Rand() < cond.Chance.Value;
+            return !cond.Chance.HasValue || chance.Happens(ChanceSite.ReactChance, x, y, cond.Chance.Value);
         }
 
         void PutCover(Cell c, string coverId)
@@ -203,7 +203,7 @@ namespace Chem
         int GrowTicks(Effect eff, int x, int y)
         {
             int n = eff.TicksMin;
-            if (eff.TicksMax > eff.TicksMin) n += (int)Math.Floor(Rand() * (eff.TicksMax - eff.TicksMin + 1));
+            if (eff.TicksMax > eff.TicksMin) n += chance.Below(ChanceSite.ReactTicks, x, y, eff.TicksMax - eff.TicksMin + 1);
             if (waveFrom.HasValue) n += eff.Wave * Math.Max(Math.Abs(DeltaX(waveFrom.Value.x, x)), Math.Abs(DeltaY(waveFrom.Value.y, y)));
             return Math.Max(1, n);
         }
@@ -441,7 +441,7 @@ namespace Chem
                 if (!IsBlocking(At(nx, ny))) options.Add((nx, ny));
             for (int i = 0; i < count && options.Count > 0; i++)
             {
-                int k = (int)Math.Floor(Rand() * options.Count);
+                int k = chance.Below(ChanceSite.ReactPick, x, y, options.Count);
                 var (nx, ny) = options[k];
                 options.RemoveAt(k);
                 var n = At(nx, ny);

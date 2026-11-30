@@ -414,13 +414,14 @@ touch them.
 **Height step**
 : One unit of a cell's `Height`: 0.5 m raised or dug.
 
-**Chance port / chance site / dice, counted and deck adapters** *(proposed, `docs/design/engine-in-boat-game.md`)*
-: The **chance port** is the one door the core's shared state draws chance through (today `World.Rand`/`Roll`).
-  A **chance site** is a named place in the core that draws (fire spread, smoke, a reaction's chance, an attack
-  roll). The rules pick an **adapter** per site: **dice** (today's seeded stream, so the goldens stay put),
+**Chance port / chance site / dice, counted and deck adapters** (D23, `Runtime/Chance.cs`)
+: The **chance port** (`IChance`, the world's `ChanceRouter`, `World.Chance`) is the one door the core's shared state
+  draws chance through. A **chance site** (`ChanceSite`) is a named place in the core that draws: `fire-spread`,
+  `fire-smoke`, `react-chance`, `attack`... (hyphens, so a site is one key in a sim path). The rules pick an
+  **adapter** per site (`sim.json` `chance`): **dice** (the seeded stream, `World.Rand`, the default),
   **counted** (no draw: a chance adds up per site and cell until it reaches a threshold set by the cell's place, as
-  heat builds in the boat game's patches) or **deck** (a seeded deck per site, dealt in order and shuffled again
-  when spent). All three are the same on every peer. *Not* the generator's seeded recipes (`PlanRng`, `WorldHash`)
+  heat builds in the boat game's patches; a roll is the average) or **deck** (a seeded deck per site, dealt in order
+  and shuffled again when spent). All three are the same on every peer. *Not* the generator's seeded recipes (`PlanRng`, `WorldHash`)
   or the view's own randomness.
 
 **System** (in the core)

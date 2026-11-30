@@ -157,7 +157,7 @@ namespace Chem
             if (!Target(me, aimX, aimY, p.Reach, out var foe, out var raider)) return;
             var def = raider != null ? Rules.Entity(raider.Kind) : wizard;
             string name = raider != null ? "the " + def.Name.ToLowerInvariant() : foe.Player;
-            int roll = 1 + (int)(Rand() * 20), total = roll + str + p.Proficiency;
+            int roll = chance.Roll(ChanceSite.Attack, 1, 20), total = roll + str + p.Proficiency;
             bool hit = roll == 20 || (roll != 1 && total >= (def != null ? def.Ac : EntityDef.DefaultScore));
             var result = new StrikeHit { Tick = Tick, Attacker = me.Player, TargetPlayer = foe?.Player, TargetRaider = raider != null ? raider.Id : -1, Roll = roll, Total = total, Hit = hit };
             strikeHits.Add(result);

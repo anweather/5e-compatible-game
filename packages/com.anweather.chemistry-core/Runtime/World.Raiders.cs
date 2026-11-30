@@ -16,6 +16,7 @@ namespace Chem
 
         void MakeSystems()
         {
+            chance = new ChanceRouter(this);
             RaiderSystem = new RaiderSystem(this);
         }
 
