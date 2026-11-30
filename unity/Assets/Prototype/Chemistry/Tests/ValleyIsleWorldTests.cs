@@ -188,6 +188,125 @@ namespace Chem.Tests
         }
 
         [Test]
+        public void ItsMapPicture()
+        {
+            string keep = Environment.GetEnvironmentVariable("ISLE_OUT");
+            if (string.IsNullOrEmpty(keep)) Assert.Ignore("ISLE_OUT names the folder for the picture");
+            var gen = ValleyIsleTests.Isle.Gen;
+            int w = gen.CellsW, h = gen.CellsH;
+            const int side = 960;
+            var rgb = new byte[side * side * 3];
+            var rows = MapFile.ReadCells(dir).Split('\n');
+            var trees = new int[side * side];
+            var counts = new int[side * side];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int k = (y * side / h) * side + x * side / w;
+                    counts[k]++;
+                    if (rows[y][x] == 'T') trees[k]++;
+                }
+            for (int py = 0; py < side; py++)
+                for (int px = 0; px < side; px++)
+                {
+                    int x = px * w / side, y = py * h / side, k = y * w + x;
+                    var look = island.Looks[k];
+                    (int R, int G, int B) col = look switch
+                    {
+                        IslandLook.Sea => (60, 120, 190),
+                        IslandLook.Lake or IslandLook.River => (90, 160, 230),
+                        IslandLook.Beach => (225, 205, 150),
+                        IslandLook.Cliff or IslandLook.High => (150, 145, 135),
+                        _ => (150, 185, 110),
+                    };
+                    int at = py * side + px;
+                    if (look != IslandLook.Sea && counts[at] > 0)
+                    {
+                        int f = Math.Min(100, trees[at] * 100 / counts[at]);
+                        col = (col.R + (30 - col.R) * f / 100, col.G + (80 - col.G) * f / 100, col.B + (30 - col.B) * f / 100);
+                    }
+                    if (look != IslandLook.Sea && look != IslandLook.Lake && look != IslandLook.River && gen.RoadAt(x, y)) col = (150, 100, 50);
+                    int v = island.Heights[k], west = island.Heights[y * w + Math.Max(0, x - 1)], north = island.Heights[Math.Max(0, y - 1) * w + x];
+                    WorldPlanPicture.Put(rgb, at, col, look == IslandLook.Sea ? 0 : Math.Max(-40, Math.Min(40, (2 * v - west - north) * 3)));
+                }
+            void Dot(int x, int y, int r, (byte R, byte G, byte B) c)
+            {
+                int cx = x * side / w, cy = y * side / h;
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        int px = cx + dx, py = cy + dy;
+                        if (px < 0 || py < 0 || px >= side || py >= side) continue;
+                        int k = (py * side + px) * 3;
+                        (rgb[k], rgb[k + 1], rgb[k + 2]) = c;
+                    }
+            }
+            var built = JObject.Parse(File.ReadAllText(Path.Combine(dir, MapFile.BuildingsName)))["buildings"] as JArray ?? new JArray();
+            foreach (var b in built) Dot((int)b["at"][0], (int)b["at"][1], 2, (40, 30, 30));
+            var villages = JObject.Parse(File.ReadAllText(Path.Combine(dir, VillageLayout.FileName)))["villages"] as JArray ?? new JArray();
+            int houses = 0;
+            foreach (var v in villages)
+            {
+                Dot((int)v["at"][0], (int)v["at"][1], 4, (40, 30, 30));
+                houses += (int?)v["houses"] ?? 0;
+            }
+            var rocks = JObject.Parse(File.ReadAllText(Path.Combine(dir, "rocks.json")))["rocks"] as JArray ?? new JArray();
+            foreach (var r in rocks) Dot((int)r[0], (int)r[1], 1, (90, 90, 90));
+            foreach (var t in (JArray)island.Header["things"]) Dot((int)t["cell"][0], (int)t["cell"][1], 1, (string)t["is"] == "item" ? ((byte)250, (byte)220, (byte)0) : ((byte)230, (byte)60, (byte)40));
+            var far = ValleyIsleTests.Isle.Far.All.Where(l => l.X >= 0 && l.Y >= 0 && l.X < w && l.Y < h).ToList();
+            foreach (var l in far) Dot(l.X, l.Y, 5, (200, 40, 200));
+            var plan = ValleyIsleTests.Isle.Plan;
+            for (int i = 0; i < plan.Count; i++)
+            {
+                if (!plan.InMap(i)) continue;
+                int sx = (plan.Grid.X(i) - gen.OriginX) * side / 3, sy = (plan.Grid.Y(i) - gen.OriginY) * side / 3;
+                Label(rgb, side, sx + 6, sy + 6, plan.TemplateAt(i).Id);
+            }
+            for (int k = 0; k < side; k++)
+                foreach (int line in new[] { side / 3, 2 * side / 3 })
+                    foreach (int at in new[] { line * side + k, k * side + line })
+                        for (int c = 0; c < 3; c++) rgb[at * 3 + c] = (byte)(rgb[at * 3 + c] * 4 / 5);
+            Directory.CreateDirectory(keep);
+            string path = Path.Combine(keep, "valley-isle-map.png");
+            File.WriteAllBytes(path, LandmarkPicture.Png(rgb, side, side));
+            TestContext.Out.WriteLine($"MAP PICTURE {path}: {built.Count} buildings, {villages.Count} villages ({houses} houses) at " +
+                string.Join(", ", villages.Select(v => $"{v["name"]} ({v["at"][0]}, {v["at"][1]})")) + $"; {rocks.Count} rocks; {((JArray)island.Header["things"]).Count} things; landmarks " +
+                string.Join(", ", far.Select(l => $"{l.Name ?? l.Type} ({l.X}, {l.Y})")));
+        }
+
+        static readonly Dictionary<char, string> Glyphs = new Dictionary<char, string>
+        {
+            ['a'] = "010101111101101", ['b'] = "110101110101110", ['c'] = "011100100100011", ['d'] = "110101101101110", ['e'] = "111100110100111",
+            ['f'] = "111100110100100", ['g'] = "011100101101011", ['h'] = "101101111101101", ['i'] = "111010010010111", ['j'] = "001001001101010",
+            ['k'] = "101101110101101", ['l'] = "100100100100111", ['m'] = "101111111101101", ['n'] = "110101101101101", ['o'] = "010101101101010",
+            ['p'] = "110101110100100", ['q'] = "010101101110011", ['r'] = "110101110101101", ['s'] = "011100010001110", ['t'] = "111010010010010",
+            ['u'] = "101101101101111", ['v'] = "101101101101010", ['w'] = "101101111111101", ['x'] = "101101010101101", ['y'] = "101101010010010",
+            ['z'] = "111001010100111", ['-'] = "000000111000000",
+        };
+
+        static void Label(byte[] rgb, int side, int x0, int y0, string text)
+        {
+            const int scale = 2;
+            for (int n = 0; n < text.Length; n++)
+            {
+                if (!Glyphs.TryGetValue(text[n], out string g)) continue;
+                for (int r = 0; r < 5; r++)
+                    for (int c = 0; c < 3; c++)
+                    {
+                        if (g[r * 3 + c] != '1') continue;
+                        for (int dy = 0; dy < scale; dy++)
+                            for (int dx = 0; dx < scale; dx++)
+                            {
+                                int px = x0 + (n * 4 + c) * scale + dx, py = y0 + r * scale + dy;
+                                if (px >= side || py >= side) continue;
+                                int k = (py * side + px) * 3;
+                                for (int ch = 0; ch < 3; ch++) rgb[k + ch] = (byte)(rgb[k + ch] / 2 + 120);
+                            }
+                    }
+            }
+        }
+
+        [Test]
         public void ItsPicture()
         {
             string keep = Environment.GetEnvironmentVariable("ISLE_OUT");

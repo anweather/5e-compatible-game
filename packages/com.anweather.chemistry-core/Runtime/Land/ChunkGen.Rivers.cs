@@ -315,6 +315,8 @@ namespace Chem
             return near;
         }
 
+        public bool RoadAt(int x, int y) => Hills == null && Point(x, y, Nearby(x, y, x, y), out _).Road;
+
         public bool NearPath(int x, int y)
         {
             foreach (var s in Nearby(x, y, x, y))
