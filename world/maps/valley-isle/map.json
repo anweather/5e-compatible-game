@@ -1,0 +1,22 @@
+{
+  "about": "The valley isle (docs/design/engine-in-boat-game.md section 4): the valley in the middle of 3 x 3 world squares, as an island for the boat game. 1728 x 1728 cells, 27 x 27 chunks, 2592 m across. \"margin\": \"all\" keeps a sea margin of open-sea world squares outside the map on all four sides (not only west and south), so its coasts face the sea all round and the land stays more than a chunk in from every edge; the valley stands in the world square \"pinned\" names, [1, 1], so its rows lie 576 cells east and 576 south of its own folder's. \"forced\" makes the south-east world square open water, so the valley's own beach (its sea faces south-east) looks out on the open sea, where the boat lands (boat D26). Spawn and the game house are the valley's, moved; expects are what the bake makes. A world file, not a bake: GeneratedMap.Bake writes the rest of this folder, never committed. \"off\": no animals until the boat game has ours.",
+  "id": "valley-isle",
+  "name": "The Valley Isle",
+  "size": [1728, 1728],
+  "seaLevel": -4,
+  "spawn": [868, 904],
+  "games": { "house": [873, 910], "door": "north" },
+  "expects": { "landShare": 55, "highest": 1319, "lowest": -320 },
+  "off": ["fauna"],
+  "generated": {
+    "seed": "valley-1",
+    "squares": [3, 3],
+    "generator": 8,
+    "margin": "all",
+    "pinned": [ { "map": "valley", "square": [1, 1] } ],
+    "forced": {
+      "legend": { "~": "open-water", "-": "solved", "N": "pinned" },
+      "rows": ["---", "-N-", "--~"]
+    }
+  }
+}

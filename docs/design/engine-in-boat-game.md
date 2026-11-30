@@ -361,6 +361,46 @@ public interface IChance                       // in Chemistry, beside World
     freezing.
   - The waves never change our cells (ours D4).
 
+### The island file
+
+What the boat's adapter reads (phase 5). Our side writes it from a baked map (`Chem.IslandFile.Write`, in
+`Runtime/Land/IslandFile.cs`). The boat reads it with no part of our engine.
+
+- **Two files.**
+  - `island.json` is the header. It holds the map's id and input hash, the grid (`cells` [w, h], `cellMetres` 1.5),
+    the height unit (`heightUnit` 0.125 m), `waterBelow` (0.1 m), `highest` and `lowest`, the names of the looks,
+    and the things.
+  - `island.bin` is the rows. It holds w × h int16 heights (little-endian), then w × h look bytes. Each plane runs
+    row by row from the north-west corner: west to east, then rows north to south.
+- **Height** is in land units above our sea level: metres = value × 0.125.
+  - 0 and above is dry. Below 0 is under the sea.
+  - Our water is drawn 0.1 m under sea level, so the boat's 0 is our sea level.
+  - Each value is our land exactly, as a whole number, so no floats travel.
+- **Where a cell stands.** Cell (x, y)'s middle is (x + 0.5 − w / 2) × 1.5 m east and (h / 2 − y − 0.5) × 1.5 m
+  north of the island's middle (`IslandFile.Metres`).
+- **Looks** are the boat's `MadeLook`, in its order: Beach, Low, Mid, High, Cliff, Road, Lake, River, Field, Sea. They
+  are worked out from our cells, height and slope:
+  - **Sea** is the still water joined to the map's edge. Other still water is a **Lake**, and a river cell is a
+    **River**.
+  - **Cliff** is ground that steps 10 units (1.25 m) or more to a neighbour.
+  - **Beach** is dry ground (not rock, trees or building) no more than 2 m above the sea and within 12 cells (18 m)
+    of it.
+  - **High** is rock, or ground 60 m up or more. **Mid** is ground from 20 m up. **Low** is the rest.
+  - **Road** and **Field** aren't made yet. Our roads are dirt cells, and the bake doesn't mark them.
+- **Things** are our props and items (`things`), each with:
+  - its thing id (`"cx,cy#n"`, as `ThingId`);
+  - its kind;
+  - `is`: `"item"` if `rules/items.json` has it, else `"prop"`;
+  - its cell and its place in metres (`at`, [east, north]).
+- **Why raw rows, not PNGs:** the boat reads them with `BitConverter` and needs no image decoder and no zlib. The
+  heights stay exact integers: a 16-bit PNG would need a decoder that keeps 16 bits, and Unity's `LoadImage` doesn't
+  promise that.
+- **Size:** the valley isle's is 8.6 MB (8,957,952 bytes of rows and a 25 KB header with 129 things). The rows deflate
+  to 0.9 MB if the download needs it.
+- **Proof:** `ValleyIsleWorldTests` pins the header and a few cells against the bake's land, and runs the boat's
+  landing check over the file. `ISLE_OUT=<folder> dotnet test core --filter "FullyQualifiedName~ValleyIsle"` keeps
+  the file there and draws it (`valley-isle.png`, 960 px).
+
 ### The valley's dresses that are code
 
 These are the valley `map.json`'s `dresses`, built by `Editor/ValleyBuilder.cs:47-52` as `PlaceRoot`s.
@@ -465,6 +505,24 @@ Each phase is small, and each says where it is done and how it is proved.
 4. **The valley island map** (ours). `ValleyAt` and `MarginAll` in `WorldPlan`; `world/maps/valley-isle/`.
    *Proof:* nine and scale-12x10 hashes unchanged; MapCheck; a new map golden; a landing test (0.8 m until 40 m) on
    the bake. Seen in our Editor (Preview World Theme) when the Editor is free.
+   **As built (2026-11-29, branch `valley-isle`):**
+   - `map.json`'s `"margin": "all"` sets `PlanInputs.MarginAll` (the glossary's **sea margin**). The valley's square
+     then comes from `pinned` (`PlanInputs.ValleyAt`).
+   - Coasts that face the margin take the deepest shore class (112 cells), so the land stays a chunk in from every
+     edge. The nearest land is 72 cells in.
+   - `forced` takes `"solved"` (leave it to the solve) and `"pinned"` on a pinned valley's square, so a world file
+     can force one square.
+   - The generator's version stays 8. A version is one number for every map, and the new inputs change nothing
+     unless a map sets them. The nine's, scale-12x10's and the plan tests' goldens are unchanged.
+   - The plan: riverbend, filler-low and filler-low on the north row; lakeland, the valley and reedbeds across the
+     middle; saltpan, then open water twice on the south row. The valley's own south side reads as sea, so the
+     square south of it is sea as well as the forced south-east one. 55% of the map is land.
+   - The bake: 729 chunks in about 8 s on 12 threads, and 3.6 MB of files.
+   - Landing: 82 of 120 bearings pass the boat's check. The valley's own south-east beach passes at 135°. Past that
+     shore the floor is 6.9 m down at 40 m out, 19.7 m at 100 m, 21.9 m at 200 m and 33.9 m at 400 m.
+   - The generated shore strip stays dirt. A sand cell would be a new legend character for every reader of
+     `cells.txt`, so it isn't cheap. The island file calls low dry ground by the sea a beach whatever its cell.
+   - Not yet seen in our Editor.
 5. **The island in the boat's sea** (boat). The `IIslandSource` and `IMadeGround` adapter over the baked rows; the
    island pinned in a square; the landing check over it.
    *Proof:* a boat `core/` test of `Shape` at known cells against our heights; a picture from a build, sailing in to

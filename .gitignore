@@ -41,3 +41,5 @@ tools/punchy-sync/obj/
 !/world/maps/world-12x10/map.json
 /world/maps/hills-12x10/*
 !/world/maps/hills-12x10/map.json
+/world/maps/valley-isle/*
+!/world/maps/valley-isle/map.json

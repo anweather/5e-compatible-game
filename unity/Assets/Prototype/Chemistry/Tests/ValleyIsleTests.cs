@@ -1,0 +1,184 @@
+// The valley isle (world/maps/valley-isle; docs/design/engine-in-boat-game.md section 4): the valley in the middle of
+// 3 x 3 world squares with a sea margin on all four sides, as an island for the boat game. Its plan is a golden; the
+// valley stands in the middle world square and the south-east one is open water; every chunk of the map's edge ring is
+// sea; the valley's chunks are its own folder's, byte for byte, moved 576 cells east and south; and a boat can come in
+// from the open sea to a beach never shoaler than 0.8 m until the last 40 m (boat D26). ISLE_OUT=<folder> dotnet test
+// core --filter "FullyQualifiedName~ValleyIsle" writes the island file and its picture there (ValleyIsleWorldTests).
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+
+namespace Chem.Tests
+{
+    [Category("Simulation")]
+    public class ValleyIsleTests
+    {
+        internal static string Dir => Path.Combine(LandmarkIntentTests.GameWorldDir(), "maps", "valley-isle");
+
+        static GeneratedMap isle;
+        static GeneratedChunk[] all;
+        static int[] land;
+        static char[] cells;
+
+        internal static GeneratedMap Isle => isle ??= GeneratedMap.Load(Dir);
+
+        internal static double MakeMs { get; private set; }
+
+        internal static GeneratedChunk[] All
+        {
+            get
+            {
+                if (all != null) return all;
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                all = Isle.MakeAll();
+                MakeMs = watch.Elapsed.TotalMilliseconds;
+                return all;
+            }
+        }
+
+        internal static int[] Land
+        {
+            get
+            {
+                if (land == null) Gather();
+                return land;
+            }
+        }
+
+        internal static char[] Cells
+        {
+            get
+            {
+                if (cells == null) Gather();
+                return cells;
+            }
+        }
+
+        static void Gather()
+        {
+            var gen = Isle.Gen;
+            int n = ChunkGen.Size, w = gen.CellsW;
+            var l = new int[w * gen.CellsH];
+            var c = new char[w * gen.CellsH];
+            foreach (var k in All)
+                for (int j = 0; j < n; j++)
+                {
+                    Array.Copy(k.Land, j * n, l, (k.Y * n + j) * w + k.X * n, n);
+                    Array.Copy(k.Cells, j * n, c, (k.Y * n + j) * w + k.X * n, n);
+                }
+            (land, cells) = (l, c);
+        }
+
+        [OneTimeTearDown]
+        public void DropTheMap()
+        {
+            isle = null;
+            all = null;
+            land = null;
+            cells = null;
+        }
+
+        const uint PlanGolden = 0x9f61882au;
+        const uint ChunksGolden = 0x2f373303u;
+
+        [Test]
+        public void TheWorldFileSaysItsShape()
+        {
+            var m = Isle;
+            var map = MapFile.Load(Dir);
+            Assert.That((m.SquaresW, m.SquaresH, m.Wrap, m.MarginAll), Is.EqualTo((3, 3, PlanWrap.None, true)));
+            Assert.That((map.W, map.H), Is.EqualTo((1728, 1728)));
+            Assert.That((m.Plan.Grid.W, m.Plan.Grid.H), Is.EqualTo((5, 5)), "a sea margin on every side");
+            Assert.That((m.Gen.OriginX, m.Gen.OriginY), Is.EqualTo((1, 1)));
+            Assert.That((m.Plan.Grid.X(m.Plan.Valley), m.Plan.Grid.Y(m.Plan.Valley)), Is.EqualTo((2, 2)), "the valley in the middle");
+            Assert.That((m.Gen.PinnedX, m.Gen.PinnedY), Is.EqualTo((576, 576)));
+            var valley = MapFile.Load(Path.Combine(LandmarkIntentTests.GameWorldDir(), "maps", "valley"));
+            Assert.That(map.Spawn, Is.EqualTo((valley.Spawn.x + 576, valley.Spawn.y + 576)), "the valley's spawn, moved with it");
+            Assert.That(map.Off, Does.Contain("fauna"));
+            for (int i = 0; i < m.Plan.Count; i++)
+            {
+                int x = m.Plan.Grid.X(i), y = m.Plan.Grid.Y(i);
+                bool edge = x == 0 || y == 0 || x == 4 || y == 4;
+                Assert.That(m.Plan.InMap(i), Is.EqualTo(!edge), $"({x}, {y})");
+                if (edge) Assert.That(m.Plan.Band[i], Is.EqualTo(0), $"the margin at ({x}, {y}) is sea");
+            }
+            Assert.That(m.Plan.TemplateAt(m.Plan.Grid.Index(3, 3)).Id, Is.EqualTo("open-water"), "the south-east world square is open water");
+        }
+
+        [Test]
+        public void ThePlanIsItsGoldenWithNothingWrong()
+        {
+            var p = Isle.Plan;
+            string templates = string.Join(" ", Enumerable.Range(0, p.Count).Where(p.InMap).Select(i => $"({p.Grid.X(i)}, {p.Grid.Y(i)}) {p.TemplateAt(i).Id}/{p.Band[i]}"));
+            TestContext.Out.WriteLine($"PLAN 0x{p.Hash:x8}, {p.Steps} steps, {p.Backtracks} backtracks, {p.Landmarks.Count} landmarks, {p.Roads.Count} roads; {templates}");
+            Assert.That(p.Problems, Is.Empty);
+            Assert.That(p.ForcedMisses, Is.Empty);
+            Assert.That(p.Hash, Is.EqualTo(PlanGolden));
+            Assert.That(GeneratedMap.Load(Dir).Plan.Hash, Is.EqualTo(p.Hash), "the same inputs, the same plan");
+        }
+
+        [Test]
+        public void TheChunksAreTheGolden()
+        {
+            uint whole = ChunkGenTests.HashOfAll(All);
+            TestContext.Out.WriteLine($"ISLE GOLDEN 0x{whole:x8}");
+            Assert.That(whole, Is.EqualTo(ChunksGolden));
+        }
+
+        [Test]
+        public void EveryEdgeChunkIsSea()
+        {
+            var gen = Isle.Gen;
+            int n = ChunkGen.Size, w = gen.CellsW, h = gen.CellsH, dry = 0;
+            var where = new List<string>();
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    if (x >= n && y >= n && x < w - n && y < h - n) continue;
+                    if (Land[y * w + x] < ChunkGen.SeaLevel && Cells[y * w + x] == 'w') continue;
+                    dry++;
+                    if (where.Count < 8) where.Add($"({x}, {y}) {Land[y * w + x]} '{Cells[y * w + x]}'");
+                }
+            TestContext.Out.WriteLine($"EDGE the nearest land to an edge is {NearestLandToAnEdge(w, h)} cells in; {dry} edge-ring cells not sea: {string.Join(", ", where)}");
+            Assert.That(dry, Is.EqualTo(0), "cells of the edge chunk ring that aren't sea");
+        }
+
+        static int NearestLandToAnEdge(int w, int h)
+        {
+            int nearest = int.MaxValue;
+            for (int k = 0; k < Land.Length; k++)
+            {
+                int x = k % w, y = k / w;
+                if (Land[k] >= ChunkGen.SeaLevel) nearest = Math.Min(nearest, Math.Min(Math.Min(x, y), Math.Min(w - 1 - x, h - 1 - y)));
+            }
+            return nearest;
+        }
+
+        [Test]
+        public void TheValleysChunksAreItsOwnMoved()
+        {
+            string valley = Path.Combine(LandmarkIntentTests.GameWorldDir(), "maps", "valley");
+            var own = LandFile.Read(File.ReadAllText(Path.Combine(valley, MapFile.LandName)), ChunkGen.Square, ChunkGen.Square);
+            var rows = MapFile.ReadCells(valley).Replace("\r", "").Trim('\n').Split('\n');
+            var nine = ChunkGenTests.Nine.Gen;
+            var pinned = All.Where(c => c.Pinned).ToList();
+            Assert.That(pinned.Count, Is.EqualTo(81));
+            Assert.That(pinned.Select(c => (c.X, c.Y)).Min(), Is.EqualTo((9, 9)));
+            foreach (var c in pinned)
+            {
+                for (int j = 0; j < ChunkGen.Size; j++)
+                    for (int i = 0; i < ChunkGen.Size; i++)
+                    {
+                        int vx = (c.X - 9) * ChunkGen.Size + i, vy = (c.Y - 9) * ChunkGen.Size + j;
+                        Assert.That(c.Land[j * ChunkGen.Size + i], Is.EqualTo(own[vy * ChunkGen.Square + vx]));
+                        Assert.That(c.Cells[j * ChunkGen.Size + i], Is.EqualTo(rows[vy][vx]));
+                    }
+                var theirs = nine.Make(c.X - 9, c.Y - 9 + 18);
+                Assert.That(c.Things.ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo(theirs.Things.ToString(Newtonsoft.Json.Formatting.None)),
+                    $"chunk ({c.X}, {c.Y})'s things are the nine's valley's");
+            }
+        }
+    }
+}

@@ -27,6 +27,8 @@ namespace Chem
         public int InlandSeas, InlandSize = 1;
         public ValleySides Valley;
         public (int x, int y)? ValleySpawn;
+        public (int x, int y)? ValleyAt;
+        public bool MarginAll;
         public List<string> Musts = new List<string>();
         public WorldSketch Sketch;
         public Dictionary<(int x, int y), ForcedSquare> Forced = new Dictionary<(int x, int y), ForcedSquare>();
@@ -202,15 +204,36 @@ namespace Chem
             if (nw < 1 || nh < 1) throw new ArgumentException("a world needs a world square");
             string mode = wrap switch { PlanWrap.Torus => "t", PlanWrap.EastWest => "c", _ => "r" };
             Seed = (int)Fnv(inputs.Seed + "|" + (nw == nh ? nw.ToString(System.Globalization.CultureInfo.InvariantCulture) : nw + "x" + nh) + "|" + mode);
-            int w = wrap == PlanWrap.None ? nw + 1 : nw, h = wrap switch { PlanWrap.None => nh + 1, PlanWrap.EastWest => nh + 2, _ => nh };
+            var (w, h) = GridSize(inputs);
             Grid = new PlanGrid(w, h, wrap);
             Half = inputs.HalfProfile && wrap != PlanWrap.Torus;
             int vy = ((h - 1) * 71 + 50) / 100;
             if (wrap == PlanWrap.None) vy = nh - 1;
             else if (Half) vy = ((h - 1) * 6 + 5) / 10;
             Valley = vy * w + (wrap == PlanWrap.None ? 1 : 0);
+            if (inputs.ValleyAt.HasValue) Valley = PlacedValley();
             held = Hold(out int heldValley);
             if (heldValley >= 0) Valley = heldValley;
+        }
+
+        static (int w, int h) GridSize(PlanInputs inputs)
+        {
+            int nw = inputs.Width, nh = inputs.Height;
+            if (inputs.Wrap != PlanWrap.None)
+            {
+                if (inputs.MarginAll) throw new ArgumentException("a sea margin on every side is for a world that doesn't wrap");
+                return (nw, inputs.Wrap == PlanWrap.EastWest ? nh + 2 : nh);
+            }
+            int margin = inputs.MarginAll ? 2 : 1;
+            return (nw + margin, nh + margin);
+        }
+
+        int PlacedValley()
+        {
+            var (x, y) = Inputs.ValleyAt.Value;
+            if (Inputs.Wrap != PlanWrap.None || x < 0 || y < 0 || x >= Inputs.Width || y >= Inputs.Height)
+                throw new ArgumentException($"the valley at [{x}, {y}] isn't one of the map's squares");
+            return Grid.Index(x + MarginX, y + MarginY);
         }
 
         readonly int[] held;
@@ -225,8 +248,8 @@ namespace Chem
             for (int j = 0; j < inner.Count; j++)
             {
                 if (!inner.InMap(j)) continue;
-                int x = Inputs.HeldAt.x + inner.Grid.X(j) - 1, y = Inputs.HeldAt.y + inner.Grid.Y(j);
-                if (x < 1 || y < 0 || x >= Grid.W || y >= Grid.H - 1) throw new ArgumentException($"the pinned block at [{Inputs.HeldAt.x}, {Inputs.HeldAt.y}] runs off the map");
+                int x = Inputs.HeldAt.x + inner.Grid.X(j) - inner.MarginX, y = Inputs.HeldAt.y + inner.Grid.Y(j) - inner.MarginY;
+                if (x < 0 || y < 0 || x >= Grid.W || y >= Grid.H || !InMap(Grid.Index(x, y))) throw new ArgumentException($"the pinned block at [{Inputs.HeldAt.x}, {Inputs.HeldAt.y}] runs off the map");
                 at[Grid.Index(x, y)] = j;
                 if (j == inner.Valley) valley = Grid.Index(x, y);
             }
@@ -256,7 +279,18 @@ namespace Chem
 
         bool IsLand(int i) => Band[i] > 0 && Wall[i] == 0;
 
-        public bool InMap(int i) => Inputs.Wrap != PlanWrap.None || (Grid.X(i) > 0 && Grid.Y(i) < Grid.H - 1);
+        public bool InMap(int i) => Inputs.Wrap != PlanWrap.None || !IsMargin(i);
+
+        public int MarginX => Inputs.Wrap == PlanWrap.None ? 1 : 0;
+
+        public int MarginY => Inputs.MarginAll ? 1 : 0;
+
+        bool IsMargin(int i)
+        {
+            if (Inputs.Wrap != PlanWrap.None) return false;
+            int x = Grid.X(i), y = Grid.Y(i);
+            return x == 0 || y == Grid.H - 1 || (Inputs.MarginAll && (y == 0 || x == Grid.W - 1));
+        }
 
         internal string VillageLandmarkOf(SquareTemplate t)
         {
@@ -304,7 +338,7 @@ namespace Chem
                 if (Grid.WrapX)
                     val += s * 30 * Math.Max(0, c - 55 * one / 100) / (45 * one) - s * 10 * Math.Max(0, 25 * one / 100 - c) / (25 * one);
                 v[i] = val;
-                if (wrap == PlanWrap.None && (x == 0 || y == h - 1)) ForcedSea[i] = true;
+                if (IsMargin(i)) ForcedSea[i] = true;
             }
             var sides = Inputs.Valley ?? ValleySides.Paper(Grid.WrapX);
             var vLand = new List<(int i, int band)> { (Valley, 1) };
@@ -359,7 +393,7 @@ namespace Chem
                 if (held[i] >= 0) Raw[i] = Inputs.Held.Band[held[i]];
                 else if (ForcedAt(i) is ForcedSquare f) Raw[i] = f.Band;
             }
-            PlaceInlandSeas(i => (wrap == PlanWrap.None && (Grid.X(i) == 0 || Grid.Y(i) == h - 1)) || Wall[i] != 0 || ForcedSea[i] || SketchOn(i)
+            PlaceInlandSeas(i => IsMargin(i) || Wall[i] != 0 || ForcedSea[i] || SketchOn(i)
                 || held[i] >= 0 || ForcedAt(i) != null);
             Band = new int[n];
             for (int i = 0; i < n; i++)
@@ -530,6 +564,13 @@ namespace Chem
                 int root = Find(k);
                 if (root == k) cls[k] = Library.Shore[r.Below(100) < 55 ? 0 : Library.Shore.Length - 1];
             }
+            if (Inputs.MarginAll)
+                for (int i = 0; i < n; i++)
+                    for (int s = 0; s < 4; s++)
+                    {
+                        int j = Grid.Neighbour(i, s);
+                        if (Coasts[i].Dv[s] >= 0 && j >= 0 && IsMargin(j)) cls[Find(Coasts[i].Dv[s])] = Library.Shore.Max();
+                    }
             for (int i = 0; i < n; i++)
             {
                 var c = Coasts[i];

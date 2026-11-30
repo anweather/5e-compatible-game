@@ -38,6 +38,7 @@ namespace Chem
         public int Generator { get; private set; }
         public PlanWrap Wrap { get; private set; }
         public bool Bakes { get; private set; }
+        public bool MarginAll { get; private set; }
         public string PinnedMap { get; private set; }
         public (int x, int y) PinnedAt { get; private set; }
         public WorldPlan Plan { get; private set; }
@@ -86,6 +87,8 @@ namespace Chem
             var pin = (JObject)((JArray)o["pinned"])[0];
             m.PinnedMap = (string)pin["map"];
             m.PinnedAt = ((int)pin["square"][0], (int)pin["square"][1]);
+            m.MarginAll = MarginOf((string)o["margin"]);
+            if (m.MarginAll && m.Wrap != PlanWrap.None) throw new FormatException($"{MapFile.FileName}: \"margin\": \"all\" is for a world that doesn't wrap");
             var lib = SquareLibrary.Load(m.WorldDir);
             var valleyMap = MapFile.Load(m.PinnedDir);
             PinnedSquare pinned;
@@ -99,7 +102,8 @@ namespace Chem
                 inputs = PlanInputs.For(m.Seed, m.SquaresW, landRows, m.Wrap, held.Inputs.Valley);
                 inputs.ValleySpawn = held.Inputs.ValleySpawn;
                 inputs.Held = held;
-                inputs.HeldAt = (m.PinnedAt.x + 1, m.PinnedAt.y);
+                inputs.MarginAll = m.MarginAll;
+                inputs.HeldAt = (m.PinnedAt.x + 1, m.PinnedAt.y + (m.MarginAll ? 1 : 0));
             }
             else
             {
@@ -107,6 +111,11 @@ namespace Chem
                 var sides = ValleySides.Read(pinned.Land, WorldPlan.SquareCells, valleyMap.SeaLevel, 0.125, lib);
                 inputs = PlanInputs.For(m.Seed, m.SquaresW, landRows, m.Wrap, sides);
                 inputs.ValleySpawn = valleyMap.Spawn;
+                if (m.MarginAll)
+                {
+                    inputs.MarginAll = true;
+                    inputs.ValleyAt = m.PinnedAt;
+                }
             }
             if (o["musts"] is JArray musts) inputs.Musts.AddRange(musts.Select(x => (string)x));
             if (o["towns"] != null) inputs.Towns = (int)o["towns"];
@@ -136,7 +145,7 @@ namespace Chem
             return m;
         }
 
-        public const string ForcedPinned = "pinned";
+        public const string ForcedPinned = "pinned", ForcedSolved = "solved";
 
         static void ReadForced(JObject forced, PlanInputs inputs, SquareLibrary lib, GeneratedMap m)
         {
@@ -145,19 +154,21 @@ namespace Chem
             var rows = ((JArray)forced["rows"] ?? throw new FormatException($"{MapFile.FileName}: \"forced\" needs \"rows\"")).Select(r => (string)r).ToList();
             if (rows.Count != m.SquaresH || rows.Any(r => r.Length != m.SquaresW))
                 throw new FormatException($"{MapFile.FileName}: \"forced\" is {m.SquaresW} x {m.SquaresH} world squares, a character each");
-            int ox = m.Wrap == PlanWrap.None ? 1 : 0;
+            int ox = m.Wrap == PlanWrap.None ? 1 : 0, oy = m.MarginAll ? 1 : 0;
             for (int y = 0; y < rows.Count; y++)
                 for (int x = 0; x < rows[y].Length; x++)
                 {
                     string key = rows[y][x].ToString();
                     string what = (string)legend[key] ?? throw new FormatException($"{MapFile.FileName}: \"forced\" has no legend for '{key}'");
-                    bool inBlock = m.Inner != null && x >= m.PinnedAt.x && y >= m.PinnedAt.y && x < m.PinnedAt.x + m.Inner.SquaresW && y < m.PinnedAt.y + m.Inner.SquaresH;
+                    int bw = m.Inner?.SquaresW ?? 1, bh = m.Inner?.SquaresH ?? 1;
+                    bool inBlock = x >= m.PinnedAt.x && y >= m.PinnedAt.y && x < m.PinnedAt.x + bw && y < m.PinnedAt.y + bh;
                     if (what == ForcedPinned)
                     {
                         if (!inBlock) throw new FormatException($"{MapFile.FileName}: \"forced\" marks [{x}, {y}] pinned, outside the pinned map's squares");
                         continue;
                     }
                     if (inBlock) throw new FormatException($"{MapFile.FileName}: \"forced\" puts {what} at [{x}, {y}], one of the pinned map's squares");
+                    if (what == ForcedSolved) continue;
                     string[] parts = what.Split('@');
                     string id = parts[0];
                     var t = lib.Templates.FirstOrDefault(q => q.Id == id);
@@ -165,9 +176,18 @@ namespace Chem
                     int band = parts.Length > 1 ? Array.IndexOf(lib.BandIds, parts[1]) : t?.Bands[0] ?? -1;
                     if (band < 0 || band >= lib.Lands || (t != null && !t.Filler && Array.IndexOf(t.Bands, band) < 0))
                         throw new FormatException($"{MapFile.FileName}: \"forced\" asks {what}, a band {id} doesn't come in");
-                    inputs.Forced[(x + ox, y)] = new ForcedSquare { Template = id, Band = band };
+                    inputs.Forced[(x + ox, y + oy)] = new ForcedSquare { Template = id, Band = band };
                 }
         }
+
+        public const string MarginEverySide = "all";
+
+        static bool MarginOf(string margin) => margin switch
+        {
+            null => false,
+            MarginEverySide => true,
+            _ => throw new FormatException($"{MapFile.FileName}: margin \"{margin}\" isn't \"{MarginEverySide}\" (or none, the sea west and south only)"),
+        };
 
         static PlanWrap WrapOf(string wrap) => wrap switch
         {
