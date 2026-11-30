@@ -227,6 +227,7 @@ namespace Chem
             if (Still(c)) return IslandLook.Lake;
             if (c == 'r') return IslandLook.River;
             if (slope >= SteepUnits) return IslandLook.Cliff;
+            if (c == 's') return IslandLook.Beach;
             bool rock = c == '#' || c == '^' || c == '%';
             bool built = c == 'T' || c == 'L' || c == 'P' || c == '=' || c == 'm';
             if (!rock && !built && toSea <= BeachReach && v <= BeachRise) return IslandLook.Beach;

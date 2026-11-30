@@ -29,6 +29,7 @@ namespace Chem
         public (int x, int y)? ValleySpawn;
         public (int x, int y)? ValleyAt;
         public bool MarginAll;
+        public ShoreStyle Shores = new ShoreStyle();
         public List<string> Musts = new List<string>();
         public WorldSketch Sketch;
         public Dictionary<(int x, int y), ForcedSquare> Forced = new Dictionary<(int x, int y), ForcedSquare>();
