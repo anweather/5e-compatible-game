@@ -30,13 +30,16 @@ Sonar's licence (source-available, free to use) is next to its DLL.
 **Scope.** Unity runs an analyzer that sits next to an `.asmdef` only on that
 assembly and on the assemblies that reference it. `Prototype.Analyzers.asmdef`
 (made real by the comment-only `AnalyzerScope.cs`) is referenced by
-`Chemistry`, `Chemistry.Tests`, `Prototype.AssetPacks.Editor` and the game's
+`Chemistry.Tests`, `Prototype.AssetPacks.Editor` and the game's
 `Prototype.Game`, `Prototype.Game.Editor` and `Prototype.Game.Tests` (which
 hold `Scripts/`, `Scripts/Editor/` and the Unity-only tests), the probes'
 `Prototype.Probes`, `Prototype.Probes.Editor` and `Prototype.Probes.Tests`
 (`Scripts/Probes/`), and
 automatically by `Assembly-CSharp` and `Assembly-CSharp-Editor`. Packs with their own `.asmdef` and Unity
-packages don't reference it, so they aren't analyzed. The exception is
+packages don't reference it, so they aren't analyzed. Nor is the core's package
+(`com.anweather.chemistry-core`, since chem-core 0.1.1): the boat game vendors it without our `Assets/`, so its
+asmdefs name no analyzer assembly. Its sources get the same Sonar and .NET analyzers, at the same versions and
+severities, from `dotnet build core -c Release -warnaserror` (layer 2 below and CI), where a warning fails the build. The exception is
 two Starter Assets tutorial files that have no `.asmdef`
 (`TutorialInfo/Scripts/Readme.cs` and `Editor/ReadmeEditor.cs`). They compile
 into `Assembly-CSharp`, so they get 2 warnings. Ignore those, or see

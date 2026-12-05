@@ -1,9 +1,7 @@
 {
     "name": "Chem.Land",
     "rootNamespace": "Chem",
-    "references": [
-        "Prototype.Analyzers"
-    ],
+    "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
