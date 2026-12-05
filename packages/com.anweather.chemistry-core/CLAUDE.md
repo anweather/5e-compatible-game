@@ -88,6 +88,12 @@ core's public members (no `InternalsVisibleTo` for it; `Chem.Play`, older, still
 
 ## Changing it
 
+- **The boat game vendors this package** from a `chem-core-X.Y.Z` tag (`docs/design/engine-in-boat-game.md`, phase
+  2). Its asmdefs name nothing from our `Assets/` (no `Prototype.Analyzers` since 0.1.1); `dotnet build core
+  -warnaserror` analyzes its sources. A new tag bumps `package.json`'s version, and that moves the valley isle's
+  island-file manifest (`world/maps/valley-isle/island-file.json`, `ValleyIsleWorldTests`): rewrite it with
+  `dotnet run --project core/Island.File -c Release -- <folder> --manifest`.
+
 - Rule checks live in `Rules.Check.cs` / `Rules.CheckItems.cs`. Their
   messages started as the frozen sandbox's `validateRules`; no need to match it now.
 - A new effect kind from the view goes in `Chem.EffectKind` and
