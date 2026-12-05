@@ -75,7 +75,7 @@ namespace Chem
             }
             var header = Header(mapDir, map, heights, Things(mapDir, w, h, items));
             string json = Path.Combine(outDir, HeaderName);
-            File.WriteAllText(json, header.ToString(Formatting.Indented) + "\n", new UTF8Encoding(false));
+            File.WriteAllText(json, header.ToString(Formatting.Indented).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n", new UTF8Encoding(false));
             return new IslandWrite
             {
                 HeaderPath = json,

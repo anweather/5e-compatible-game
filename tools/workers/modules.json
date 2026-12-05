@@ -53,6 +53,7 @@
       "packages/com.anweather.chemistry-core/Runtime/GeneratedSource*",
       "packages/com.anweather.chemistry-core/Runtime/BakedSource*",
       "packages/com.anweather.chemistry-core/Runtime/MapBake*",
+      "packages/com.anweather.chemistry-core/Runtime/IslandBake*",
       "packages/com.anweather.chemistry-core/Runtime/MapCheck*",
       "packages/com.anweather.chemistry-core/Runtime/GeneratedPlaces*",
       "packages/com.anweather.chemistry-core/Runtime/CellHeightfield*",
@@ -72,6 +73,8 @@
     { "name": "runtime-sim", "after": ["Chem.Sim.Tests"], "projects": ["Game.Core"], "runs": ["Chem.Sim.Tests", "Chem.Lockstep.Tests"], "paths": [
       "packages/com.anweather.chemistry-core/Runtime/**"
     ], "_": "Andrew's ruling (2026-11-28): a Sim change runs Chem.Sim.Tests and Chem.Lockstep.Tests (the world and its determinism: every hash, join and replay) in full, and every other project that links Game.Core gets the Unit smoke; CI's full run after every push to dev catches the rest, as runtime-land's stop does. The Lockstep and rules areas above still run everything." },
+    { "name": "package-manifest", "reads": ["Chem.LandWorld.Tests"], "paths": ["packages/com.anweather.chemistry-core/package.json", "packages/com.anweather.chemistry-core/package.json.meta"],
+      "_": "The package's version, which the valley isle's island-file manifest names (ValleyIsleWorldTests)." },
     { "name": "package-docs", "paths": ["packages/com.anweather.chemistry-core/*.md", "packages/com.anweather.chemistry-core/*.md.meta"] },
 
     { "name": "tests-shared", "props": "ChemTestsShared", "projects": ["Chem.Shared.Tests"] },
@@ -109,6 +112,7 @@
       "_": "The plans' project and the shim it links in place of UnityEngine." },
     { "name": "core-mcp", "projects": ["Rules.Mcp"], "paths": ["core/Rules.Mcp/**"] },
     { "name": "core-hold-runner", "projects": ["Hold.Runner"], "paths": ["core/Hold.Runner/**"] },
+    { "name": "core-island-file", "projects": ["Island.File"], "paths": ["core/Island.File/**"] },
     { "name": "core-playtest-runner", "projects": ["Playtest.Runner"], "paths": ["core/Playtest.Runner/**"] },
     { "name": "core-playtest-text", "projects": ["Playtest.Text"], "paths": ["core/Playtest.Text/**"] },
     { "name": "core-chat-bench", "projects": ["Chat.Bench"], "paths": ["core/Chat.Bench/**"] },

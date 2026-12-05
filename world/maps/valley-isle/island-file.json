@@ -1,0 +1,15 @@
+{
+  "about": "The island file's manifest (docs/design/engine-in-boat-game.md, \"The island file\"): what dotnet run --project core/Island.File -c Release -- <folder> makes from this map at the chem-core version named, each file's size in bytes and its SHA-256. The files themselves aren't committed. ValleyIsleWorldTests fails when the made file drifts from this; dotnet run --project core/Island.File -c Release -- <folder> --manifest writes it again.",
+  "map": "valley-isle",
+  "chemCore": "0.1.1",
+  "files": {
+    "island.json": {
+      "bytes": 29016,
+      "sha256": "3da1e5108e23258098301b88dd0c641e66c0a5334cc241a30c8b3e773fbf3e11"
+    },
+    "island.bin": {
+      "bytes": 8957952,
+      "sha256": "4f819d9d4011f5fbe05fbce5ee94d8706a9f79ff30ee73526f5483e9f088c4bc"
+    }
+  }
+}

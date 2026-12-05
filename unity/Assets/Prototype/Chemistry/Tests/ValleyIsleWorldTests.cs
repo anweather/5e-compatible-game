@@ -2,7 +2,8 @@
 // headless the way the nine does, passes MapCheck and says its time and size; its island file (IslandFile) holds the
 // bake's heights and looks; and a boat comes in to a beach from the open sea as the boat's landing check has it (boat
 // D26, IslandCheck.Landable: straight in towards the middle, nothing shoaler than 0.8 m until the last 40 m, the ground
-// 10 m in no higher than 2.8 m, and beach 2 m in). ISLE_OUT=<folder> keeps the bake's island file there and draws it.
+// 10 m in no higher than 2.8 m, and beach 2 m in). The file is made as the tool makes it (IslandBake.Make, core/Island.File)
+// and must be the one world/maps/valley-isle/island-file.json names. ISLE_OUT=<folder> keeps the island file there and draws it.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -28,14 +29,12 @@ namespace Chem.Tests
         {
             root = Path.Combine(Path.GetTempPath(), "valley-isle-" + Guid.NewGuid().ToString("N"));
             dir = Path.Combine(root, "valley-isle");
-            var watch = Stopwatch.StartNew();
-            report = ValleyIsleTests.Isle.Bake(dir, ValleyIsleTests.All);
-            bakeMs = watch.Elapsed.TotalMilliseconds;
             string keep = Environment.GetEnvironmentVariable("ISLE_OUT");
             fileDir = string.IsNullOrEmpty(keep) ? Path.Combine(root, "island") : keep;
-            var items = JObject.Parse(File.ReadAllText(Path.Combine(LandmarkIntentTests.GameWorldDir(), "..", "rules", "items.json")))
-                .Properties().Select(p => p.Name).Where(n => n != "about").ToHashSet();
-            island = IslandFile.Write(dir, fileDir, items);
+            var watch = Stopwatch.StartNew();
+            var made = IslandBake.Make(ValleyIsleTests.Isle, LandFolders.RulesDir(), dir, fileDir, ValleyIsleTests.All);
+            bakeMs = watch.Elapsed.TotalMilliseconds;
+            (report, island) = (made.Bake, made.Island);
         }
 
         [OneTimeTearDown]
@@ -107,6 +106,16 @@ namespace Chem.Tests
             }
             Assert.That(sand, Is.GreaterThan(0));
             Assert.That(beach, Is.EqualTo(sand), "sand is a beach (or a cliff where it's steep)");
+        }
+
+        [Test]
+        public void TheIslandFileIsTheOneItsManifestNames()
+        {
+            var expected = JObject.Parse(File.ReadAllText(Path.Combine(ValleyIsleTests.Dir, IslandBake.ManifestName)));
+            var made = IslandBake.Manifest("valley-isle", IslandBake.ChemCoreVersion(Directory.GetParent(LandFolders.RulesDir()).FullName), fileDir);
+            Assert.That(IslandBake.Drift(expected, made), Is.Empty,
+                $"the island file drifted from world/maps/valley-isle/{IslandBake.ManifestName}; if that's meant, {IslandBake.Tool} --manifest writes it again:\n{IslandBake.ManifestText(made)}");
+            Assert.That((string)expected["about"], Is.EqualTo(IslandBake.ManifestAbout));
         }
 
         static long Deflated(byte[] bytes)

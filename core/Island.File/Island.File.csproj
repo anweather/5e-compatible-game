@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- islandfile (docs/design/engine-in-boat-game.md, "The island file"): bakes a map and writes its island file for the
+       boat game, printing each file's size and SHA-256 against the map's manifest. It isn't a gate: the boat runs it at a
+       chem-core tag; ValleyIsleWorldTests pins the same output. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>islandfile</AssemblyName>
+    <RootNamespace>Chem.IslandTool</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Game.Core/Game.Core.csproj" />
+  </ItemGroup>
+</Project>
