@@ -395,11 +395,26 @@ What the boat's adapter reads (phase 5). Our side writes it from a baked map (`C
 - **Why raw rows, not PNGs:** the boat reads them with `BitConverter` and needs no image decoder and no zlib. The
   heights stay exact integers: a 16-bit PNG would need a decoder that keeps 16 bits, and Unity's `LoadImage` doesn't
   promise that.
-- **Size:** the valley isle's is 8.6 MB (8,957,952 bytes of rows and a 25 KB header with 129 things). The rows deflate
+- **Size:** the valley isle's is 8.6 MB (8,957,952 bytes of rows and a 29 KB header with 151 things at chem-core 0.1.1). The rows deflate
   to 0.9 MB if the download needs it.
 - **Proof:** `ValleyIsleWorldTests` pins the header and a few cells against the bake's land, and runs the boat's
   landing check over the file. `ISLE_OUT=<folder> dotnet test core --filter "FullyQualifiedName~ValleyIsle"` keeps
   the file there and draws it (`valley-isle.png`, 960 px).
+- **Made by one command (done, chem-core 0.1.1, boat I19):**
+  `dotnet run --project core/Island.File -c Release -- <folder>` bakes the map in a temporary folder of its own and
+  writes `island.json` and `island.bin` into `<folder>` (`IslandBake.Make`, which `ValleyIsleWorldTests` calls too, so
+  the tool and the tests make the file one way). It prints each file's bytes and SHA-256 and checks them against the
+  manifest: exit 0 when they match, 1 when they drift. `--map <id>` takes another map, `--no-make` checks a folder
+  made before, and `--manifest` writes the manifest again from what it made.
+- **The manifest** is `world/maps/valley-isle/island-file.json`, committed: the map, the chem-core version and each
+  file's bytes and SHA-256. The files themselves stay out of git (generated output) and out of any release.
+  `ValleyIsleWorldTests.TheIslandFileIsTheOneItsManifestNames` fails when the made file drifts from it. A change to
+  the bake's inputs (the map, `bands.json`, the biomes, the squares, the landmarks, the pinned valley) or to the file's
+  writer moves the hashes; rewrite the manifest with `--manifest` in the same change. The header's JSON is written
+  with `\n` line ends on every machine, so the PC and the Mac make the same bytes.
+- **At chem-core 0.1.1:** `island.json` is 29,016 bytes,
+  SHA-256 `3da1e5108e23258098301b88dd0c641e66c0a5334cc241a30c8b3e773fbf3e11`; `island.bin` is 8,957,952 bytes,
+  SHA-256 `4f819d9d4011f5fbe05fbce5ee94d8706a9f79ff30ee73526f5483e9f088c4bc`. The tool takes about 3 s on the Mac.
 
 ### The valley's dresses that are code
 
@@ -492,6 +507,13 @@ Each phase is small, and each says where it is done and how it is proved.
    and tag a version.
    *Proof:* our CI and the Editor build unchanged; a scratch net8 project outside both repos compiles the two
    assemblies' sources with Newtonsoft alone.
+   **As built:** chem-core 0.1.0 (tag `chem-core-0.1.0`, 2026-11-29) is the first version the boat vendors, with the
+   chance port. **chem-core 0.1.1** (tag `chem-core-0.1.1`, 2026-12-04, boat I19) adds the island file's tool and
+   manifest (`IslandBake`, below) and drops `Prototype.Analyzers` from all five of the package's asmdefs (`Chemistry`,
+   `Chem.Land`, `Chem.Play`, `Chem.Play.Golf`, `Chem.Play.Dragon`), so the package needs nothing from our `Assets/`.
+   The package's sources are still analyzed, by `dotnet build core -c Release -warnaserror` (Sonar and .NET analyzers,
+   the same versions and severities, a warning fails CI); only the Editor's Console warnings for them are gone.
+   `package.json`'s version is 0.1.1.
 3. **Phase 1 for Andrew to see: valley ground burning in the boat's Editor** (boat).
    - The vendored package, the four minimum rules and a 4 × 4-chunk patch of the valley's meadow (96 m) baked into
      StreamingAssets.

@@ -3,8 +3,7 @@
     "rootNamespace": "Chem",
     "references": [
         "Chemistry",
-        "Chem.Land",
-        "Prototype.Analyzers"
+        "Chem.Land"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
